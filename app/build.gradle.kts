@@ -14,7 +14,7 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "1.0.0"
-        buildConfigField("String", "DEFAULT_API_BASE_URL", "\"http://10.0.2.2:8000/\"")
+        buildConfigField("String", "DEFAULT_API_BASE_URL", "\"http://127.0.0.1:8000/\"")
     }
 
     buildFeatures {
