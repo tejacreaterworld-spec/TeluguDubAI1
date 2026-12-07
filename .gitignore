@@ -4,3 +4,24 @@ __pycache__/
 uploads/
 .gradle/
 build/
+
+# AI models and large media
+models/
+*.mp4
+*.mkv
+*.wav
+*.m4a
+*.mp3
+
+# Local environments and logs
+.venv-mithi/
+server.log
+
+# Backup files
+*.bak
+*.backup
+*.before_*
+
+# Local test artifacts
+transcript_*.json
+test_*.py

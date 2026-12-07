@@ -109,8 +109,14 @@ fun TeluguDubApp(vm: DubViewModel = viewModel()) {
                 Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                         SettingRow("Output language", "Telugu (తెలుగు)", Icons.Default.Translate)
-                        SettingRow("Voice direction", "Anime cinematic", Icons.Default.RecordVoiceOver)
-                        SettingRow("Character voices", "Auto-detect male / female", Icons.Default.Groups)
+                        Text("Select Telugu voice", fontWeight = FontWeight.Bold)
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            FilterChip(selected = state.selectedVoice == "ahana", onClick = { vm.setVoice("ahana") }, label = { Text("Ahana") })
+                            FilterChip(selected = state.selectedVoice == "nakul", onClick = { vm.setVoice("nakul") }, label = { Text("Nakul") })
+                            FilterChip(selected = state.selectedVoice == "vaidehi", onClick = { vm.setVoice("vaidehi") }, label = { Text("Vaidehi") })
+                        }
+                        Text("Selected: ${state.selectedVoice}", color = Violet, style = MaterialTheme.typography.bodySmall)
+                        Text("One voice per job for now. Automatic character-wise voice assignment is not connected yet.", color = Color(0xFFB8AEC7), style = MaterialTheme.typography.bodySmall)
                         SettingRow("Original background audio", "Preserve where possible", Icons.Default.MusicNote)
                         SettingRow("Subtitles", "Telugu subtitles", Icons.Default.Subtitles)
                     }

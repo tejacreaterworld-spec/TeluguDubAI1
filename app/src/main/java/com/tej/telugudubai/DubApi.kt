@@ -20,7 +20,8 @@ interface DubApi {
     suspend fun uploadEpisode(
         @Part video: MultipartBody.Part,
         @Part("target_language") language: RequestBody,
-        @Part("voice_style") voiceStyle: RequestBody
+        @Part("voice_style") voiceStyle: RequestBody,
+        @Part("voice") voice: RequestBody
     ): Response<CreateJobResponse>
 
     @POST("jobs/url")

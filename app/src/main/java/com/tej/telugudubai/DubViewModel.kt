@@ -21,13 +21,20 @@ data class DubUiState(
     val loading: Boolean = false,
     val message: String = "Add an episode to begin.",
     val jobId: String? = null,
-    val outputUrl: String? = null
+    val outputUrl: String? = null,
+    val selectedVoice: String = "ahana"
 )
 
 class DubViewModel(app: Application) : AndroidViewModel(app) {
     private val _state = MutableStateFlow(DubUiState())
     val state = _state.asStateFlow()
     private var baseUrl = BuildConfig.DEFAULT_API_BASE_URL
+
+    fun setVoice(voice: String) {
+        if (voice in listOf("ahana", "nakul", "vaidehi")) {
+            _state.value = _state.value.copy(selectedVoice = voice)
+        }
+    }
 
     fun setBaseUrl(url: String) {
         baseUrl = if (url.endsWith("/")) url else "$url/"
@@ -64,14 +71,16 @@ class DubViewModel(app: Application) : AndroidViewModel(app) {
                         api().uploadEpisode(
                             part,
                             "te".toRequestBody("text/plain".toMediaType()),
-                            "anime_cinematic".toRequestBody("text/plain".toMediaType())
+                            "anime_cinematic".toRequestBody("text/plain".toMediaType()),
+                            _state.value.selectedVoice.toRequestBody("text/plain".toMediaType())
                         )
                     } finally { temp.delete() }
                 } else {
                     api().submitUrl(mapOf(
                         "url" to url,
                         "target_language" to "te",
-                        "voice_style" to "anime_cinematic"
+                        "voice_style" to "anime_cinematic",
+                        "voice" to _state.value.selectedVoice
                     ))
                 }
                 if (!response.isSuccessful) error("Server error ${response.code()}: ${response.errorBody()?.string() ?: "Unknown error"}")
