@@ -25,3 +25,8 @@ server.log
 # Local test artifacts
 transcript_*.json
 test_*.py
+
+# Permanent signing keys
+keystore/
+*.jks
+*.keystore
