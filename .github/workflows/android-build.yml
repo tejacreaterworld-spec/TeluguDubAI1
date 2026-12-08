@@ -35,6 +35,19 @@ jobs:
           echo "$SIGNING_KEY_BASE64" | base64 --decode > "$RUNNER_TEMP/telugudubai-release.jks"
           echo "SIGNING_STORE_FILE=$RUNNER_TEMP/telugudubai-release.jks" >> "$GITHUB_ENV"
 
+      - name: Validate release signing key
+        env:
+          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+        run: |
+          keytool -list -keystore "$RUNNER_TEMP/telugudubai-release.jks" -storetype PKCS12 -alias "$SIGNING_KEY_ALIAS" -storepass "$SIGNING_STORE_PASSWORD"
+          mkdir -p "$RUNNER_TEMP/signing-check"
+          echo "TeluguDubAI signing test" > "$RUNNER_TEMP/signing-check/test.txt"
+          jar cf "$RUNNER_TEMP/signing-check.jar" -C "$RUNNER_TEMP/signing-check" .
+          jarsigner -keystore "$RUNNER_TEMP/telugudubai-release.jks" -storetype PKCS12 -storepass "$SIGNING_STORE_PASSWORD" -keypass "$SIGNING_KEY_PASSWORD" "$RUNNER_TEMP/signing-check.jar" "$SIGNING_KEY_ALIAS"
+          echo "Release signing key validation passed."
+
       - name: Build signed Release APK
         env:
           SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
