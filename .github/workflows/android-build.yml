@@ -32,7 +32,11 @@ jobs:
         env:
           SIGNING_KEY_BASE64: ${{ secrets.SIGNING_KEY_BASE64 }}
         run: |
-          echo "$SIGNING_KEY_BASE64" | base64 --decode > "$RUNNER_TEMP/telugudubai-release.jks"
+          set -e
+          printf '%s' "$SIGNING_KEY_BASE64" | base64 --decode > "$RUNNER_TEMP/telugudubai-release.jks"
+          echo "Decoded keystore size:"
+          wc -c "$RUNNER_TEMP/telugudubai-release.jks"
+          sha256sum "$RUNNER_TEMP/telugudubai-release.jks"
           echo "SIGNING_STORE_FILE=$RUNNER_TEMP/telugudubai-release.jks" >> "$GITHUB_ENV"
 
       - name: Validate release signing key
