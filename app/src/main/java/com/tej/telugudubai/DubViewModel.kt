@@ -31,7 +31,7 @@ class DubViewModel(app: Application) : AndroidViewModel(app) {
     private var baseUrl = BuildConfig.DEFAULT_API_BASE_URL
 
     fun setVoice(voice: String) {
-        if (voice in listOf("ahana", "nakul", "vaidehi")) {
+        if (voice in listOf("satvik", "anirban", "nakul", "vasant", "siddhant", "charvi", "ahana", "vaidehi", "malini", "jahnavi", "hero", "hero_new", "villain", "energetic")) {
             _state.value = _state.value.copy(selectedVoice = voice)
         }
     }

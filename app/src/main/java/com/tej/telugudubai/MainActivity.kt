@@ -110,10 +110,39 @@ fun TeluguDubApp(vm: DubViewModel = viewModel()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                         SettingRow("Output language", "Telugu (తెలుగు)", Icons.Default.Translate)
                         Text("Select Telugu voice", fontWeight = FontWeight.Bold)
+                        Text("MALE", color = Violet, fontWeight = FontWeight.Bold)
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            FilterChip(selected = state.selectedVoice == "ahana", onClick = { vm.setVoice("ahana") }, label = { Text("Ahana") })
-                            FilterChip(selected = state.selectedVoice == "nakul", onClick = { vm.setVoice("nakul") }, label = { Text("Nakul") })
-                            FilterChip(selected = state.selectedVoice == "vaidehi", onClick = { vm.setVoice("vaidehi") }, label = { Text("Vaidehi") })
+                            listOf("satvik", "anirban", "nakul").forEach { v ->
+                                FilterChip(selected = state.selectedVoice == v, onClick = { vm.setVoice(v) }, label = { Text(v.replaceFirstChar { it.uppercase() }) })
+                            }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf("vasant", "siddhant").forEach { v ->
+                                FilterChip(selected = state.selectedVoice == v, onClick = { vm.setVoice(v) }, label = { Text(v.replaceFirstChar { it.uppercase() }) })
+                            }
+                        }
+                        Text("FEMALE", color = Violet, fontWeight = FontWeight.Bold)
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf("charvi", "Ahana", "vaidehi").forEach { v ->
+                                val id = v.lowercase()
+                                FilterChip(selected = state.selectedVoice == id, onClick = { vm.setVoice(id) }, label = { Text(v.replaceFirstChar { it.uppercase() }) })
+                            }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf("malini", "jahnavi").forEach { v ->
+                                FilterChip(selected = state.selectedVoice == v, onClick = { vm.setVoice(v) }, label = { Text(v.replaceFirstChar { it.uppercase() }) })
+                            }
+                        }
+                        Text("CUSTOM / LYRIC LITE", color = Violet, fontWeight = FontWeight.Bold)
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf("hero", "hero_new").forEach { v ->
+                                FilterChip(selected = state.selectedVoice == v, onClick = { vm.setVoice(v) }, label = { Text(if (v == "hero_new") "Hero 2" else "Hero") })
+                            }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf("villain", "energetic").forEach { v ->
+                                FilterChip(selected = state.selectedVoice == v, onClick = { vm.setVoice(v) }, label = { Text(v.replaceFirstChar { it.uppercase() }) })
+                            }
                         }
                         Text("Selected: ${state.selectedVoice}", color = Violet, style = MaterialTheme.typography.bodySmall)
                         Text("One voice per job for now. Automatic character-wise voice assignment is not connected yet.", color = Color(0xFFB8AEC7), style = MaterialTheme.typography.bodySmall)
