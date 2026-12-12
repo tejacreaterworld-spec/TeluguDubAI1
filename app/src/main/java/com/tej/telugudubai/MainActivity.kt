@@ -33,6 +33,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.FirebaseUser
 
 private val Ink = Color(0xFF100D19)
 private val Panel = Color(0xFF211A30)
@@ -52,6 +54,24 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun TeluguDubApp(vm: DubViewModel = viewModel()) {
+    val auth = remember { FirebaseAuth.getInstance() }
+    var user by remember { mutableStateOf(auth.currentUser) }
+
+    DisposableEffect(auth) {
+        val listener = FirebaseAuth.AuthStateListener { user = it.currentUser }
+        auth.addAuthStateListener(listener)
+        onDispose { auth.removeAuthStateListener(listener) }
+    }
+
+    if (user == null) {
+        AuthScreen()
+    } else {
+        TeluguDubMainApp(vm, user!!)
+    }
+}
+
+@Composable
+private fun TeluguDubMainApp(vm: DubViewModel, user: FirebaseUser) {
     val state by vm.state.collectAsState()
     var apiUrl by remember { mutableStateOf(BuildConfig.DEFAULT_API_BASE_URL) }
     var showSettings by remember { mutableStateOf(false) }
@@ -376,8 +396,10 @@ fun TeluguDubApp(vm: DubViewModel = viewModel()) {
                     style = MaterialTheme.typography.bodySmall
                 )
                 Spacer(Modifier.height(12.dp))
-                } else {
+                } else if (selectedTab == "My Videos") {
                     MyVideosScreen(state.savedVideos, vm)
+                } else {
+                    ProfileScreen(user)
                 }
 
                 Row(
@@ -395,6 +417,11 @@ fun TeluguDubApp(vm: DubViewModel = viewModel()) {
                         Icon(Icons.Default.VideoLibrary, null)
                         Spacer(Modifier.width(6.dp))
                         Text("My Videos")
+                    }
+                    TextButton(onClick = { selectedTab = "Profile" }) {
+                        Icon(Icons.Default.Person, null)
+                        Spacer(Modifier.width(6.dp))
+                        Text("Profile")
                     }
                 }
             }
