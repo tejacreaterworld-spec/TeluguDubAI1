@@ -17,11 +17,16 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -76,14 +81,20 @@ private fun TeluguDubMainApp(vm: DubViewModel, user: FirebaseUser) {
     var apiUrl by remember { mutableStateOf(BuildConfig.DEFAULT_API_BASE_URL) }
     var showSettings by remember { mutableStateOf(false) }
     var selectedTab by remember { mutableStateOf("Home") }
+    val context = LocalContext.current
 
     LaunchedEffect(selectedTab) {
-        if (selectedTab == "My Videos") vm.refreshSavedVideos()
+        if (selectedTab == "My Projects") vm.refreshSavedVideos()
     }
 
     val picker = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
-    ) { uri: Uri? -> uri?.let(vm::selectVideo) }
+    ) { uri: Uri? ->
+        uri?.let {
+            vm.selectVideo(it)
+            selectedTab = "Voice Studio"
+        }
+    }
 
     MaterialTheme(
         colorScheme = darkColorScheme(
@@ -107,6 +118,207 @@ private fun TeluguDubMainApp(vm: DubViewModel, user: FirebaseUser) {
                 verticalArrangement = Arrangement.spacedBy(18.dp)
             ) {
                 if (selectedTab == "Home") {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Image(
+                            painter = painterResource(R.drawable.telugudub_logo),
+                            contentDescription = "TeluguDub AI Logo",
+                            modifier = Modifier.size(58.dp),
+                            contentScale = ContentScale.Fit
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("TeluguDub ", color = Color.White,
+                                    fontWeight = FontWeight.Black,
+                                    style = MaterialTheme.typography.titleLarge)
+                                Text("AI", color = Color(0xFF45D8FF),
+                                    fontWeight = FontWeight.Black,
+                                    style = MaterialTheme.typography.titleLarge)
+                            }
+                            Text("AI Anime Dubbing Studio",
+                                color = Color(0xFFB9A9D1),
+                                style = MaterialTheme.typography.labelSmall)
+                        }
+                        IconButton(onClick = { showSettings = !showSettings }) {
+                            Icon(Icons.Default.Settings, "Settings", tint = Color.White)
+                        }
+                    }
+
+                    Card(
+                        shape = RoundedCornerShape(26.dp),
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFF241536))
+                    ) {
+                        Box(
+                            Modifier.fillMaxWidth().background(
+                                Brush.linearGradient(
+                                    listOf(Color(0xFF542A83), Color(0xFF172B59), Color(0xFF100D19))
+                                )
+                            ).padding(22.dp)
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Text("✦  YOUR ANIME, YOUR LANGUAGE",
+                                    color = Color(0xFFFFD47A),
+                                    fontWeight = FontWeight.Bold,
+                                    style = MaterialTheme.typography.labelSmall)
+                                Text("Watch Anime...\nin Telugu.",
+                                    color = Color.White,
+                                    fontWeight = FontWeight.Black,
+                                    style = MaterialTheme.typography.headlineLarge)
+                                Text("Bring every character to life with expressive Telugu voices.",
+                                    color = Color(0xFFD8C9E8))
+                                Text("✧  CHARACTER-WISE AI DUBBING",
+                                    color = Color(0xFF70DFFF),
+                                    fontWeight = FontWeight.Bold,
+                                    style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Button(
+                            onClick = { picker.launch(arrayOf("video/*")) },
+                            modifier = Modifier.weight(1f).height(112.dp),
+                            shape = RoundedCornerShape(20.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Color(0xFF7139B9)
+                            )
+                        ) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Icon(Icons.Default.CloudUpload, null, modifier = Modifier.size(27.dp))
+                                Text("Upload Video", fontWeight = FontWeight.Bold)
+                                Text("Choose anime video",
+                                    style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                        Button(
+                            onClick = {
+                                Toast.makeText(context,
+                                    "URL importing is coming soon.",
+                                    Toast.LENGTH_LONG).show()
+                            },
+                            modifier = Modifier.weight(1f).height(112.dp),
+                            shape = RoundedCornerShape(20.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Color(0xFF176B9C)
+                            )
+                        ) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Icon(Icons.Default.Link, null, modifier = Modifier.size(27.dp))
+                                Text("Paste URL", fontWeight = FontWeight.Bold)
+                                Text("Coming Soon",
+                                    style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                    }
+
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("✦", color = Color(0xFFFFD36B),
+                            style = MaterialTheme.typography.titleLarge)
+                        Spacer(Modifier.width(8.dp))
+                        Text("Powerful Features", color = Color.White,
+                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.titleLarge)
+                        Spacer(Modifier.weight(1f))
+                        TextButton(onClick = { selectedTab = "Voice Studio" }) {
+                            Text("View All →", color = Violet)
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        val features = listOf(
+                            Triple(Icons.Default.RecordVoiceOver, "Voice Studio", "Choose anime voice style"),
+                            Triple(Icons.Default.Translate, "Multi-Language", "Translate to Telugu"),
+                            Triple(Icons.Default.Bolt, "Fast Dubbing", "High quality audio"),
+                            Triple(Icons.Default.VideoLibrary, "My Projects", "Manage dubbed videos")
+                        )
+                        features.forEach { feature ->
+                            Card(
+                                modifier = Modifier.width(150.dp),
+                                shape = RoundedCornerShape(18.dp),
+                                colors = CardDefaults.cardColors(
+                                    containerColor = Color(0xFF211A30)
+                                ),
+                                onClick = {
+                                    selectedTab = if (feature.second == "My Projects")
+                                        "My Projects" else "Voice Studio"
+                                }
+                            ) {
+                                Column(
+                                    Modifier.padding(15.dp),
+                                    verticalArrangement = Arrangement.spacedBy(9.dp)
+                                ) {
+                                    Icon(feature.first, null, tint = Violet,
+                                        modifier = Modifier.size(27.dp))
+                                    Text(feature.second, color = Color.White,
+                                        fontWeight = FontWeight.Bold)
+                                    Text(feature.third, color = Color(0xFFB9A9D1),
+                                        style = MaterialTheme.typography.labelSmall)
+                                }
+                            }
+                        }
+                    }
+
+                    Card(
+                        shape = RoundedCornerShape(22.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = Color(0xFF302044)
+                        )
+                    ) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(18.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(Icons.Default.Star, null,
+                                tint = Color(0xFFFFD36B),
+                                modifier = Modifier.size(34.dp))
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text("Premium Experience",
+                                    color = Color.White, fontWeight = FontWeight.Bold)
+                                Text("Unlock more features & high-quality voices",
+                                    color = Color(0xFFD0C1E2),
+                                    style = MaterialTheme.typography.bodySmall)
+                            }
+                            Text("Coming Soon", color = Color(0xFFFFD36B),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold)
+                        }
+                    }
+
+                    if (showSettings) {
+                        Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
+                            Column(
+                                Modifier.padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text("Backend server", fontWeight = FontWeight.Bold)
+                                OutlinedTextField(
+                                    value = apiUrl,
+                                    onValueChange = { apiUrl = it },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    singleLine = true,
+                                    label = { Text("API base URL") }
+                                )
+                                Button(onClick = {
+                                    vm.setBaseUrl(apiUrl)
+                                    showSettings = false
+                                }) {
+                                    Text("Save server URL")
+                                }
+                            }
+                        }
+                    }
+                } else if (selectedTab == "Voice Studio") {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Surface(
                         shape = RoundedCornerShape(15.dp),
@@ -396,7 +608,7 @@ private fun TeluguDubMainApp(vm: DubViewModel, user: FirebaseUser) {
                     style = MaterialTheme.typography.bodySmall
                 )
                 Spacer(Modifier.height(12.dp))
-                } else if (selectedTab == "My Videos") {
+                } else if (selectedTab == "My Projects") {
                     MyVideosScreen(state.savedVideos, vm)
                 } else {
                     ProfileScreen(user)
@@ -413,10 +625,15 @@ private fun TeluguDubMainApp(vm: DubViewModel, user: FirebaseUser) {
                         Spacer(Modifier.width(6.dp))
                         Text("Home")
                     }
-                    TextButton(onClick = { selectedTab = "My Videos" }) {
+                    TextButton(onClick = { selectedTab = "Voice Studio" }) {
+                        Icon(Icons.Default.Mic, null)
+                        Spacer(Modifier.width(4.dp))
+                        Text("Voice Studio")
+                    }
+                    TextButton(onClick = { selectedTab = "My Projects" }) {
                         Icon(Icons.Default.VideoLibrary, null)
                         Spacer(Modifier.width(6.dp))
-                        Text("My Videos")
+                        Text("My Projects")
                     }
                     TextButton(onClick = { selectedTab = "Profile" }) {
                         Icon(Icons.Default.Person, null)

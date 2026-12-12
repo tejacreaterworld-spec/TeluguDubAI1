@@ -142,26 +142,99 @@ fun AuthScreen() {
 @Composable
 fun ProfileScreen(user: FirebaseUser) {
     val auth = remember { FirebaseAuth.getInstance() }
-    Card(
+
+    Column(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = AuthPanel),
-        shape = RoundedCornerShape(24.dp)
+        verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
-        Column(
-            Modifier.fillMaxWidth().padding(22.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+        Text(
+            "MY PROFILE",
+            color = AuthViolet,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Bold
+        )
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(
+                containerColor = Color(0xFF211A30)
+            ),
+            shape = RoundedCornerShape(28.dp)
         ) {
-            Icon(Icons.Default.Person, null, tint = AuthPink, modifier = Modifier.size(56.dp))
-            Text(user.displayName ?: "TeluguDub AI User", style = MaterialTheme.typography.titleLarge)
-            Text(user.email ?: "No email", color = Color.LightGray)
-            Button(onClick = { auth.signOut() }, modifier = Modifier.fillMaxWidth()) {
-                Text("Logout")
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(100.dp)
+                        .background(
+                            Brush.linearGradient(
+                                listOf(AuthViolet, Color(0xFF3478F6), AuthPink)
+                            ),
+                            RoundedCornerShape(50.dp)
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        (user.displayName?.firstOrNull()
+                            ?: user.email?.firstOrNull()
+                            ?: 'T').uppercase(),
+                        color = Color.White,
+                        style = MaterialTheme.typography.headlineLarge,
+                        fontWeight = FontWeight.Black
+                    )
+                }
+
+                Text(
+                    user.displayName ?: "TeluguDub AI User",
+                    color = Color.White,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold
+                )
+
+                Text(
+                    user.email ?: "No email",
+                    color = Color(0xFFBDB0D1),
+                    style = MaterialTheme.typography.bodyMedium
+                )
+
+                HorizontalDivider(color = Color(0xFF49375F))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        Icons.Default.VerifiedUser,
+                        null,
+                        tint = AuthViolet
+                    )
+                    Spacer(Modifier.width(12.dp))
+                    Text(
+                        "TeluguDub AI Account",
+                        color = Color.White,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+
+                Button(
+                    onClick = { auth.signOut() },
+                    modifier = Modifier.fillMaxWidth().height(54.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFF6D315C)
+                    )
+                ) {
+                    Icon(Icons.Default.Logout, null)
+                    Spacer(Modifier.width(9.dp))
+                    Text("LOGOUT", fontWeight = FontWeight.Bold)
+                }
             }
         }
     }
 }
-
 
 @Composable
 private fun GoogleLoginButton() {
