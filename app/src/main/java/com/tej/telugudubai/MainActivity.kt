@@ -402,8 +402,6 @@ fun TeluguDubApp(vm: DubViewModel = viewModel()) {
     }
 }
 
-@Composable
-
 private fun videoUri(context: android.content.Context, file: java.io.File): Uri {
     return FileProvider.getUriForFile(
         context,
@@ -470,6 +468,7 @@ private fun saveVideoToGallery(context: android.content.Context, file: java.io.F
     }
 }
 
+@Composable
 private fun MyVideosScreen(videos: List<SavedVideo>, vm: DubViewModel) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
