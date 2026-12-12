@@ -1,6 +1,17 @@
 package com.tej.telugudubai
 
 import android.net.Uri
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.FileProvider
+import android.widget.Toast
+import android.provider.MediaStore
+import android.os.Environment
+import android.os.Build
+import android.content.Intent
+import android.content.ContentValues
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -44,6 +55,11 @@ fun TeluguDubApp(vm: DubViewModel = viewModel()) {
     val state by vm.state.collectAsState()
     var apiUrl by remember { mutableStateOf(BuildConfig.DEFAULT_API_BASE_URL) }
     var showSettings by remember { mutableStateOf(false) }
+    var selectedTab by remember { mutableStateOf("Home") }
+
+    LaunchedEffect(selectedTab) {
+        if (selectedTab == "My Videos") vm.refreshSavedVideos()
+    }
 
     val picker = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
@@ -70,27 +86,29 @@ fun TeluguDubApp(vm: DubViewModel = viewModel()) {
                     .padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(18.dp)
             ) {
+                if (selectedTab == "Home") {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Surface(
                         shape = RoundedCornerShape(15.dp),
-                        color = Violet.copy(alpha = .2f)
+                        color = Violet.copy(alpha = .22f)
                     ) {
                         Icon(
                             Icons.Default.GraphicEq,
                             null,
-                            tint = Violet,
+                            tint = Pink,
                             modifier = Modifier.padding(12.dp).size(28.dp)
                         )
                     }
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text(
-                            "TELUGUDUB",
+                            "TELUGUDUB AI",
                             style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Black
+                            fontWeight = FontWeight.Black,
+                            color = Color.White
                         )
                         Text(
-                            "AI ANIME VOICE STUDIO",
+                            "NEXT-GEN ANIME VOICE STUDIO",
                             color = Color(0xFFB9A9D1),
                             style = MaterialTheme.typography.labelSmall
                         )
@@ -100,31 +118,56 @@ fun TeluguDubApp(vm: DubViewModel = viewModel()) {
                     }
                 }
 
-                Card(colors = CardDefaults.cardColors(containerColor = Panel.copy(alpha = .94f))) {
-                    Column(
-                        Modifier.padding(18.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                Card(
+                    shape = RoundedCornerShape(26.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFF29183D))
+                ) {
+                    Box(
+                        Modifier.fillMaxWidth()
+                            .background(
+                                Brush.linearGradient(
+                                    listOf(Color(0xFF51266F), Color(0xFF251632), Color(0xFF15101F))
+                                )
+                            )
+                            .padding(22.dp)
                     ) {
-                        Text(
-                            "Your episode. In Telugu.",
-                            style = MaterialTheme.typography.headlineSmall,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            "Dub anime episodes with separate Telugu voices for each character.",
-                            color = Color(0xFFC8BED5)
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            AssistChip(
-                                onClick = {},
-                                label = { Text("Character voices") },
-                                leadingIcon = { Icon(Icons.Default.Groups, null) }
+                        Column(verticalArrangement = Arrangement.spacedBy(13.dp)) {
+                            Surface(
+                                color = Pink.copy(alpha = .16f),
+                                shape = RoundedCornerShape(50.dp)
+                            ) {
+                                Text(
+                                    "✦  AI POWERED TELUGU DUBBING",
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                    color = Color(0xFFFFB5D5),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                            Text(
+                                "YOUR ANIME.\nYOUR VOICES.\nYOUR LANGUAGE.",
+                                style = MaterialTheme.typography.headlineMedium,
+                                fontWeight = FontWeight.Black,
+                                color = Color.White,
+                                lineHeight = MaterialTheme.typography.headlineMedium.lineHeight
                             )
-                            AssistChip(
-                                onClick = {},
-                                label = { Text("Telugu AI") },
-                                leadingIcon = { Icon(Icons.Default.Translate, null) }
+                            Text(
+                                "Bring every character to life with expressive Telugu AI voices.",
+                                color = Color(0xFFD8C9E8),
+                                style = MaterialTheme.typography.bodyMedium
                             )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                AssistChip(
+                                    onClick = {},
+                                    label = { Text("CHARACTER VOICES") },
+                                    leadingIcon = { Icon(Icons.Default.Groups, null) }
+                                )
+                                AssistChip(
+                                    onClick = {},
+                                    label = { Text("AI DUB") },
+                                    leadingIcon = { Icon(Icons.Default.AutoAwesome, null) }
+                                )
+                            }
                         }
                     }
                 }
@@ -333,8 +376,248 @@ fun TeluguDubApp(vm: DubViewModel = viewModel()) {
                     style = MaterialTheme.typography.bodySmall
                 )
                 Spacer(Modifier.height(12.dp))
+                } else {
+                    MyVideosScreen(state.savedVideos, vm)
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth()
+                        .background(Panel, RoundedCornerShape(18.dp))
+                        .padding(8.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly
+                ) {
+                    TextButton(onClick = { selectedTab = "Home" }) {
+                        Icon(Icons.Default.Home, null)
+                        Spacer(Modifier.width(6.dp))
+                        Text("Home")
+                    }
+                    TextButton(onClick = { selectedTab = "My Videos" }) {
+                        Icon(Icons.Default.VideoLibrary, null)
+                        Spacer(Modifier.width(6.dp))
+                        Text("My Videos")
+                    }
+                }
             }
         }
+    }
+}
+
+@Composable
+
+private fun videoUri(context: android.content.Context, file: java.io.File): Uri {
+    return FileProvider.getUriForFile(
+        context,
+        "${context.packageName}.fileprovider",
+        file
+    )
+}
+
+private fun playSavedVideo(context: android.content.Context, file: java.io.File) {
+    runCatching {
+        val uri = videoUri(context, file)
+        val intent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, "video/mp4")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        context.startActivity(intent)
+    }.onFailure {
+        Toast.makeText(context, "Unable to open video: ${it.message}", Toast.LENGTH_LONG).show()
+    }
+}
+
+private fun shareSavedVideo(context: android.content.Context, file: java.io.File) {
+    runCatching {
+        val uri = videoUri(context, file)
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "video/mp4"
+            putExtra(Intent.EXTRA_STREAM, uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        context.startActivity(Intent.createChooser(intent, "Share dubbed video"))
+    }.onFailure {
+        Toast.makeText(context, "Unable to share video: ${it.message}", Toast.LENGTH_LONG).show()
+    }
+}
+
+private fun saveVideoToGallery(context: android.content.Context, file: java.io.File) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+        throw IllegalStateException("Gallery saving requires Android 10 or newer.")
+    }
+
+    val resolver = context.contentResolver
+    val values = ContentValues().apply {
+        put(MediaStore.Video.Media.DISPLAY_NAME, file.name)
+        put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
+        put(MediaStore.Video.Media.RELATIVE_PATH, "${Environment.DIRECTORY_MOVIES}/TeluguDubAI")
+        put(MediaStore.Video.Media.IS_PENDING, 1)
+    }
+
+    val uri = resolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values)
+        ?: throw IllegalStateException("Could not create Gallery entry")
+
+    try {
+        resolver.openOutputStream(uri)?.use { output ->
+            file.inputStream().use { input -> input.copyTo(output) }
+        } ?: throw IllegalStateException("Could not open Gallery file")
+
+        val completed = ContentValues().apply {
+            put(MediaStore.Video.Media.IS_PENDING, 0)
+        }
+        resolver.update(uri, completed, null, null)
+    } catch (e: Exception) {
+        resolver.delete(uri, null, null)
+        throw e
+    }
+}
+
+private fun MyVideosScreen(videos: List<SavedVideo>, vm: DubViewModel) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
+    var menuVideo by remember { mutableStateOf<SavedVideo?>(null) }
+    var pendingDelete by remember { mutableStateOf<SavedVideo?>(null) }
+
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Text(
+            "MY VIDEOS",
+            style = MaterialTheme.typography.headlineMedium,
+            fontWeight = FontWeight.Black,
+            color = Color.White
+        )
+        Text(
+            "Your completed Telugu dubbed episodes",
+            color = Color(0xFFC8BED5)
+        )
+
+        if (videos.isEmpty()) {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = Panel),
+                shape = RoundedCornerShape(20.dp)
+            ) {
+                Column(
+                    Modifier.fillMaxWidth().padding(28.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Icon(
+                        Icons.Default.VideoLibrary,
+                        null,
+                        tint = Violet,
+                        modifier = Modifier.size(48.dp)
+                    )
+                    Text("No dubbed videos yet", fontWeight = FontWeight.Bold)
+                    Text(
+                        "Your completed episodes will appear here.",
+                        color = Color(0xFFB8AEC7)
+                    )
+                }
+            }
+        }
+
+        videos.forEach { video ->
+            Card(
+                colors = CardDefaults.cardColors(containerColor = Panel),
+                shape = RoundedCornerShape(18.dp)
+            ) {
+                Row(
+                    Modifier.fillMaxWidth().padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        Icons.Default.Movie,
+                        null,
+                        tint = Pink,
+                        modifier = Modifier.size(38.dp)
+                    )
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(video.name, fontWeight = FontWeight.Bold, maxLines = 2)
+                        Text(
+                            String.format("%.1f MB", video.sizeBytes / (1024f * 1024f)),
+                            color = Color(0xFFB8AEC7),
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                    Box {
+                        IconButton(onClick = { menuVideo = video }) {
+                            Icon(Icons.Default.MoreVert, "Video options")
+                        }
+                        DropdownMenu(
+                            expanded = menuVideo == video,
+                            onDismissRequest = { menuVideo = null }
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text("Play video") },
+                                leadingIcon = { Icon(Icons.Default.PlayArrow, null) },
+                                onClick = {
+                                    menuVideo = null
+                                    playSavedVideo(context, video.file)
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Save to Gallery") },
+                                leadingIcon = { Icon(Icons.Default.Download, null) },
+                                onClick = {
+                                    menuVideo = null
+                                    scope.launch {
+                                        val result = withContext(Dispatchers.IO) {
+                                            runCatching { saveVideoToGallery(context, video.file) }
+                                        }
+                                        result.onSuccess {
+                                            Toast.makeText(context, "Saved to Movies/TeluguDubAI", Toast.LENGTH_LONG).show()
+                                        }.onFailure {
+                                            Toast.makeText(context, "Gallery save failed: ${it.message}", Toast.LENGTH_LONG).show()
+                                        }
+                                    }
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Share video") },
+                                leadingIcon = { Icon(Icons.Default.Share, null) },
+                                onClick = {
+                                    menuVideo = null
+                                    shareSavedVideo(context, video.file)
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Delete") },
+                                leadingIcon = {
+                                    Icon(Icons.Default.DeleteOutline, null)
+                                },
+                                onClick = {
+                                    pendingDelete = video
+                                    menuVideo = null
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    pendingDelete?.let { video ->
+        AlertDialog(
+            onDismissRequest = { pendingDelete = null },
+            title = { Text("Delete video?") },
+            text = { Text("Are you sure you want to delete ${video.name}? This cannot be undone.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    vm.deleteSavedVideo(video)
+                    pendingDelete = null
+                }) {
+                    Text("Confirm delete", color = Pink)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDelete = null }) {
+                    Text("Cancel")
+                }
+            },
+            containerColor = Panel,
+            titleContentColor = Color.White,
+            textContentColor = Color(0xFFC8BED5)
+        )
     }
 }
 

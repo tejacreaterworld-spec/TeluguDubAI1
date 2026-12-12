@@ -23,6 +23,13 @@ import retrofit2.converter.gson.GsonConverterFactory
 import java.io.File
 import java.util.concurrent.TimeUnit
 
+data class SavedVideo(
+    val file: File,
+    val name: String,
+    val sizeBytes: Long,
+    val modified: Long
+)
+
 data class DubUiState(
     val fileUri: Uri? = null,
     val fileName: String? = null,
@@ -36,7 +43,8 @@ data class DubUiState(
     val speakerVoices: Map<String, String> = emptyMap(),
     val progress: Float = 0f,
     val progressStage: String = "",
-    val etaSeconds: Int? = null
+    val etaSeconds: Int? = null,
+    val savedVideos: List<SavedVideo> = emptyList()
 )
 
 private class ProgressRequestBody(
@@ -276,6 +284,36 @@ class DubViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    private fun videosDirectory(): File {
+        val app = getApplication<Application>()
+        return (app.getExternalFilesDir(Environment.DIRECTORY_MOVIES) ?: app.filesDir)
+            .apply { mkdirs() }
+    }
+
+    fun refreshSavedVideos() {
+        val files = videosDirectory().listFiles()
+            ?.filter { it.isFile && it.extension.equals("mp4", ignoreCase = true) }
+            ?.sortedByDescending { it.lastModified() }
+            ?: emptyList()
+
+        _state.value = _state.value.copy(
+            savedVideos = files.map {
+                SavedVideo(it, it.name, it.length(), it.lastModified())
+            }
+        )
+    }
+
+    fun deleteSavedVideo(video: SavedVideo) {
+        val directory = videosDirectory().canonicalFile
+        val target = runCatching { video.file.canonicalFile }.getOrNull() ?: return
+
+        if (target.parentFile != directory) return
+
+        if (target.exists() && target.isFile && target.delete()) {
+            refreshSavedVideos()
+        }
+    }
+
     fun generateDub() {
         viewModelScope.launch {
             val current = _state.value
@@ -333,6 +371,7 @@ class DubViewModel(app: Application) : AndroidViewModel(app) {
                     outputUrl = outputFile.absolutePath,
                     message = "Telugu dubbing complete! Video saved successfully."
                 )
+                refreshSavedVideos()
 
             } catch (e: Exception) {
                 _state.value = _state.value.copy(
