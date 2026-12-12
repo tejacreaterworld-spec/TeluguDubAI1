@@ -243,6 +243,47 @@ fun TeluguDubApp(vm: DubViewModel = viewModel()) {
                         ) {
                             Text("JOB STATUS", color = Violet, fontWeight = FontWeight.Bold)
                             Text(state.message)
+
+                if (state.loading || state.progress > 0f) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                state.progressStage.replace("_", " ").uppercase(),
+                                color = Violet,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                "${state.progress.toInt()}%",
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+
+                        LinearProgressIndicator(
+                            progress = (state.progress / 100f).coerceIn(0f, 1f),
+                            modifier = Modifier.fillMaxWidth().height(8.dp),
+                            color = Pink,
+                            trackColor = Color(0xFF453653)
+                        )
+
+                        state.etaSeconds?.let { seconds ->
+                            val minutes = seconds / 60
+                            val remaining = seconds % 60
+                            Text(
+                                if (seconds > 0)
+                                    "Estimated time remaining: ${minutes}m ${remaining}s"
+                                else
+                                    "Finishing up...",
+                                color = Color(0xFFB8AEC7),
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                    }
+                }
                             state.jobId?.let {
                                 Text(
                                     "Session: $it",

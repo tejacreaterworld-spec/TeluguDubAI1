@@ -5,13 +5,19 @@ import android.net.Uri
 import android.os.Environment
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
+import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.asRequestBody
+import okio.Buffer
+import okio.BufferedSink
+import okio.ForwardingSink
+import okio.buffer
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import java.io.File
@@ -27,8 +33,37 @@ data class DubUiState(
     val selectedVoice: String = "ahana",
     val speakerIds: List<String> = emptyList(),
     val segments: List<DubSegment> = emptyList(),
-    val speakerVoices: Map<String, String> = emptyMap()
+    val speakerVoices: Map<String, String> = emptyMap(),
+    val progress: Float = 0f,
+    val progressStage: String = "",
+    val etaSeconds: Int? = null
 )
+
+private class ProgressRequestBody(
+    private val delegate: RequestBody,
+    private val onProgress: (Int) -> Unit
+) : RequestBody() {
+    override fun contentType() = delegate.contentType()
+    override fun contentLength() = delegate.contentLength()
+
+    override fun writeTo(sink: BufferedSink) {
+        val total = contentLength()
+        var uploaded = 0L
+
+        val countingSink = object : ForwardingSink(sink) {
+            override fun write(source: Buffer, byteCount: Long) {
+                super.write(source, byteCount)
+                uploaded += byteCount
+                if (total > 0L) {
+                    onProgress(((uploaded * 100L) / total).toInt().coerceIn(0, 100))
+                }
+            }
+        }.buffer()
+
+        delegate.writeTo(countingSink)
+        countingSink.flush()
+    }
+}
 
 class DubViewModel(app: Application) : AndroidViewModel(app) {
 
@@ -78,6 +113,14 @@ class DubViewModel(app: Application) : AndroidViewModel(app) {
         _state.value = _state.value.copy(
             fileUri = uri,
             fileName = name,
+            jobId = null,
+            outputUrl = null,
+            speakerIds = emptyList(),
+            segments = emptyList(),
+            speakerVoices = emptyMap(),
+            progress = 0f,
+            progressStage = "",
+            etaSeconds = null,
             message = "Episode selected. Ready to analyze."
         )
     }
@@ -98,7 +141,6 @@ class DubViewModel(app: Application) : AndroidViewModel(app) {
             .create(DubApi::class.java)
     }
 
-    // Step 1: Upload episode and analyze its characters/dialogue.
     fun startJob(url: String = "") {
         viewModelScope.launch {
             val current = _state.value
@@ -106,38 +148,50 @@ class DubViewModel(app: Application) : AndroidViewModel(app) {
 
             if (uri == null) {
                 _state.value = current.copy(
-                    message = "Please select a video file first. URL dubbing will be added separately."
+                    message = "Please select a video file first."
                 )
                 return@launch
             }
 
             _state.value = current.copy(
                 loading = true,
-                message = "Uploading episode and analyzing characters..."
+                progress = 0f,
+                progressStage = "Preparing upload",
+                etaSeconds = null,
+                message = "Preparing episode upload..."
             )
 
             var temp: File? = null
 
             try {
                 val app = getApplication<Application>()
-                temp = File.createTempFile(
+                val uploadFile = File.createTempFile(
                     "episode_upload_", ".video", app.cacheDir
                 )
+                temp = uploadFile
 
                 app.contentResolver.openInputStream(uri)?.use { input ->
-                    temp.outputStream().use { output ->
+                    uploadFile.outputStream().use { output ->
                         input.copyTo(output)
                     }
                 } ?: error("Cannot read selected video.")
 
-                val request = temp.asRequestBody(
+                val originalBody = uploadFile.asRequestBody(
                     "application/octet-stream".toMediaType()
                 )
 
+                val progressBody = ProgressRequestBody(originalBody) { percent ->
+                    _state.value = _state.value.copy(
+                        progress = percent.toFloat(),
+                        progressStage = "Uploading episode",
+                        message = "Uploading episode: $percent%"
+                    )
+                }
+
                 val part = MultipartBody.Part.createFormData(
                     "video",
-                    current.fileName ?: "episode.video",
-                    request
+                    current.fileName ?: "episode.mp4",
+                    progressBody
                 )
 
                 val response = api().analyzeEpisode(part)
@@ -149,27 +203,71 @@ class DubViewModel(app: Application) : AndroidViewModel(app) {
                     )
                 }
 
-                val result = response.body()
-                    ?: error("Empty analysis response")
-
-                val voices = result.speaker_ids.associateWith { speaker ->
-                    result.speaker_voice_map[speaker]
-                        ?.takeIf { it in validVoices } ?: "ahana"
-                }
+                val start = response.body() ?: error("Empty upload response")
+                val session = start.session_id
 
                 _state.value = _state.value.copy(
-                    loading = false,
-                    jobId = result.session_id,
-                    speakerIds = result.speaker_ids,
-                    speakerVoices = voices,
-                    segments = result.segments,
-                    message = result.message
-                        ?: "Analysis complete. Select a voice for each character."
+                    jobId = session,
+                    progress = 1f,
+                    progressStage = "Starting analysis",
+                    message = "Upload complete. Starting episode analysis..."
                 )
+
+                while (true) {
+                    delay(1500)
+
+                    val statusResponse = api().getDubStatus(session)
+                    if (!statusResponse.isSuccessful) {
+                        error(
+                            "Status error ${statusResponse.code()}: " +
+                                (statusResponse.errorBody()?.string() ?: "Unknown error")
+                        )
+                    }
+
+                    val status = statusResponse.body()
+                        ?: error("Empty progress response")
+
+                    _state.value = _state.value.copy(
+                        progress = status.progress.coerceIn(0, 100).toFloat(),
+                        progressStage = status.stage,
+                        etaSeconds = status.eta_seconds,
+                        message = status.message
+                    )
+
+                    if (status.stage == "failed") {
+                        error(status.error ?: status.message)
+                    }
+
+                    if (status.stage == "completed") {
+                        val result = status.result
+                            ?: error("Analysis completed but result is missing")
+
+                        val voices = result.speaker_ids.associateWith { speaker ->
+                            result.speaker_voice_map[speaker]
+                                ?.takeIf { it in validVoices } ?: "ahana"
+                        }
+
+                        _state.value = _state.value.copy(
+                            loading = false,
+                            progress = 100f,
+                            progressStage = "completed",
+                            etaSeconds = 0,
+                            jobId = result.session_id,
+                            speakerIds = result.speaker_ids,
+                            speakerVoices = voices,
+                            segments = result.segments,
+                            message = result.message
+                                ?: "Analysis complete. Select a voice for each character."
+                        )
+                        break
+                    }
+                }
 
             } catch (e: Exception) {
                 _state.value = _state.value.copy(
                     loading = false,
+                    progressStage = "failed",
+                    etaSeconds = null,
                     message = "Analysis failed: ${e.message}"
                 )
             } finally {
@@ -178,21 +276,21 @@ class DubViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    // Step 2: Generate Telugu voices and render the dubbed episode.
     fun generateDub() {
         viewModelScope.launch {
             val current = _state.value
             val session = current.jobId
 
             if (session.isNullOrBlank()) {
-                _state.value = current.copy(
-                    message = "Analyze the episode first."
-                )
+                _state.value = current.copy(message = "Analyze the episode first.")
                 return@launch
             }
 
             _state.value = current.copy(
                 loading = true,
+                progress = 0f,
+                progressStage = "Generating Telugu voices",
+                etaSeconds = null,
                 message = "Generating character voices and dubbed video..."
             )
 
@@ -211,9 +309,7 @@ class DubViewModel(app: Application) : AndroidViewModel(app) {
                     )
                 }
 
-                val body = response.body()
-                    ?: error("Empty dubbed video response")
-
+                val body = response.body() ?: error("Empty dubbed video response")
                 val app = getApplication<Application>()
                 val outputDir = app.getExternalFilesDir(
                     Environment.DIRECTORY_MOVIES
@@ -232,6 +328,8 @@ class DubViewModel(app: Application) : AndroidViewModel(app) {
 
                 _state.value = _state.value.copy(
                     loading = false,
+                    progress = 100f,
+                    progressStage = "completed",
                     outputUrl = outputFile.absolutePath,
                     message = "Telugu dubbing complete! Video saved successfully."
                 )
@@ -239,6 +337,7 @@ class DubViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: Exception) {
                 _state.value = _state.value.copy(
                     loading = false,
+                    progressStage = "failed",
                     message = "Dubbing failed: ${e.message}"
                 )
             }

@@ -1,5 +1,6 @@
 # Minimal API contract scaffold
-from fastapi import FastAPI, UploadFile, File, Form, HTTPException
+from fastapi import FastAPI, UploadFile, File, Form, HTTPException, BackgroundTasks
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, HttpUrl
 from uuid import uuid4
 from pathlib import Path
@@ -15,6 +16,7 @@ app = FastAPI(title="TeluguDub AI API")
 DATA = Path("uploads")
 DATA.mkdir(exist_ok=True)
 JOBS = {}
+DUB_PROGRESS = {}
 
 
 # Speaker diarization model (loaded only when first needed)
@@ -50,6 +52,52 @@ def get_diarizer():
         diarizer = sherpa_onnx.OfflineSpeakerDiarization(config)
 
     return diarizer
+
+def assign_speaker_voices(speaker_segments):
+    voice_order = [
+        "satvik", "ahana", "anirban", "charvi",
+        "nakul", "vaidehi", "vasant", "malini",
+        "siddhant", "jahnavi"
+    ]
+    speaker_ids = sorted({
+        segment.speaker for segment in speaker_segments
+    })
+    return {
+        speaker_id: voice_order[index % len(voice_order)]
+        for index, speaker_id in enumerate(speaker_ids)
+    }
+
+
+
+def match_speaker(start, end, speaker_segments, max_gap=1.3):
+    best_speaker = None
+    best_overlap = 0.0
+    nearest_distance = float("inf")
+    nearest_speaker = None
+
+    for item in speaker_segments:
+        overlap = max(
+            0.0,
+            min(end, item.end) - max(start, item.start)
+        )
+
+        if overlap > best_overlap:
+            best_overlap = overlap
+            best_speaker = item.speaker
+
+        distance = max(item.start - end, start - item.end, 0.0)
+        if distance < nearest_distance:
+            nearest_distance = distance
+            nearest_speaker = item.speaker
+
+    if best_overlap > 0:
+        return best_speaker
+
+    if nearest_distance <= max_gap:
+        return nearest_speaker
+
+    return None
+
 
 def detect_speakers(audio_path):
     wav_path = DATA / f"{uuid4()}_diarization.wav"
@@ -200,10 +248,128 @@ from faster_whisper import WhisperModel
 
 whisper_model = None
 
-@app.post("/transcribe/audio")
-async def transcribe_audio(audio: UploadFile = File(...)):
+def transcribe_audio_path(audio_path: Path):
+    """Transcribe an existing audio file without deleting it."""
     global whisper_model
 
+    audio_path = Path(audio_path)
+    if not audio_path.is_file():
+        raise FileNotFoundError(f"Audio file not found: {audio_path}")
+
+    if whisper_model is None:
+        whisper_model = WhisperModel(
+            "small",
+            device="cpu",
+            compute_type="int8"
+        )
+
+    speaker_segments = detect_speakers(audio_path)
+    speaker_voice_map = assign_speaker_voices(speaker_segments)
+
+    segments, info = whisper_model.transcribe(
+        str(audio_path),
+        language="ja",
+        beam_size=5,
+        vad_filter=False,
+        vad_parameters={
+            "min_silence_duration_ms": 500,
+            "speech_pad_ms": 200
+        },
+        condition_on_previous_text=False,
+        temperature=0,
+        word_timestamps=True
+    )
+
+    dialogue_segments = []
+    segment_index = 0
+
+    for segment in segments:
+        original_text = segment.text.strip()
+        if not original_text:
+            continue
+
+        words = segment.words or []
+
+        if not words:
+            best_speaker = match_speaker(
+                segment.start, segment.end, speaker_segments
+            )
+            translated = translate_japanese_to_telugu(original_text)
+
+            dialogue_segments.append({
+                "segment_id": segment_index,
+                "start": round(segment.start, 3),
+                "end": round(segment.end, 3),
+                "source_text": original_text,
+                "translated_text": translated,
+                "speaker_id": best_speaker,
+                "voice": speaker_voice_map.get(best_speaker)
+            })
+            segment_index += 1
+            continue
+
+        word_groups = []
+        current_group = None
+
+        for word in words:
+            best_speaker = match_speaker(
+                word.start, word.end, speaker_segments
+            )
+
+            if current_group is None or current_group["speaker_id"] != best_speaker:
+                if current_group is not None:
+                    word_groups.append(current_group)
+
+                current_group = {
+                    "start": word.start,
+                    "end": word.end,
+                    "source_text": word.word,
+                    "speaker_id": best_speaker
+                }
+            else:
+                current_group["end"] = word.end
+                current_group["source_text"] += word.word
+
+        if current_group is not None:
+            word_groups.append(current_group)
+
+        for group in word_groups:
+            group_text = group["source_text"].strip()
+            if not group_text:
+                continue
+
+            translated = translate_japanese_to_telugu(group_text)
+
+            dialogue_segments.append({
+                "segment_id": segment_index,
+                "start": round(group["start"], 3),
+                "end": round(group["end"], 3),
+                "source_text": group_text,
+                "translated_text": translated,
+                "speaker_id": group["speaker_id"],
+                "voice": speaker_voice_map.get(group["speaker_id"])
+            })
+            segment_index += 1
+
+    text_result = " ".join(
+        item["source_text"] for item in dialogue_segments
+    )
+    translated_text = " ".join(
+        item["translated_text"] for item in dialogue_segments
+    )
+
+    return {
+        "translated_text": translated_text,
+        "transcribed_text": text_result,
+        "segments": dialogue_segments,
+        "speaker_voice_map": speaker_voice_map,
+        "detected_language": info.language,
+        "status": "completed"
+    }
+
+
+@app.post("/transcribe/audio")
+async def transcribe_audio(audio: UploadFile = File(...)):
     suffix = Path(audio.filename or "audio.wav").suffix or ".wav"
     audio_path = DATA / f"{uuid4()}{suffix}"
 
@@ -211,77 +377,12 @@ async def transcribe_audio(audio: UploadFile = File(...)):
         with audio_path.open("wb") as out:
             shutil.copyfileobj(audio.file, out)
 
-        if whisper_model is None:
-            whisper_model = WhisperModel(
-                "small",
-                device="cpu",
-                compute_type="int8"
-            )
+        return transcribe_audio_path(audio_path)
 
-        speaker_segments = detect_speakers(audio_path)
-
-        segments, info = whisper_model.transcribe(
-            str(audio_path),
-            language="ja",
-            beam_size=5,
-            vad_filter=True,
-            vad_parameters={
-                "min_silence_duration_ms": 500,
-                "speech_pad_ms": 200
-            },
-            condition_on_previous_text=False,
-            temperature=0
-        )
-
-        dialogue_segments = []
-        for index, segment in enumerate(segments):
-            original_text = segment.text.strip()
-            if not original_text:
-                continue
-
-            translated = translate_japanese_to_telugu(original_text)
-
-            best_speaker = None
-            best_overlap = 0.0
-
-            for speaker_segment in speaker_segments:
-                overlap = max(
-                    0.0,
-                    min(segment.end, speaker_segment.end)
-                    - max(segment.start, speaker_segment.start)
-                )
-
-                if overlap > best_overlap:
-                    best_overlap = overlap
-                    best_speaker = speaker_segment.speaker
-
-            dialogue_segments.append({
-                "segment_id": index,
-                "start": round(segment.start, 3),
-                "end": round(segment.end, 3),
-                "source_text": original_text,
-                "translated_text": translated,
-                "speaker_id": best_speaker
-            })
-
-        text_result = " ".join(
-            item["source_text"] for item in dialogue_segments
-        )
-        translated_text = " ".join(
-            item["translated_text"] for item in dialogue_segments
-        )
-
-        return {
-            "translated_text": translated_text,
-            "transcribed_text": text_result,
-            "segments": dialogue_segments,
-            "detected_language": info.language,
-            "status": "completed"
-        }
-
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(500, f"Transcription failed: {str(e)}")
-
     finally:
         if audio_path.exists():
             audio_path.unlink()
@@ -330,3 +431,386 @@ def translate_japanese_to_telugu(text):
 
 from backend.tts_api import router as tts_router
 app.include_router(tts_router)
+
+from backend.tts_batch_api import (
+    router as tts_batch_router,
+    BatchRequest,
+    BatchSegment,
+    generate_batch,
+)
+app.include_router(tts_batch_router)
+
+
+
+
+@app.post("/dub/auto")
+async def automatic_dub(video: UploadFile = File(...)):
+    """Create a complete Telugu-dubbed video from an uploaded episode."""
+    import traceback
+    from backend.audio_separation import separate_audio
+    from backend.video_render import extract_video_audio, render_dubbed_video
+    from backend.tts_batch_api import generate_audio_files
+
+    job_id = str(uuid4())
+    work_dir = DATA / "dub_work" / job_id
+    output_dir = DATA / "dubbed"
+    output_path = output_dir / f"{job_id}_telugu_dub.mp4"
+
+    allowed_extensions = {
+        ".mp4", ".mkv", ".mov", ".webm", ".avi", ".m4v"
+    }
+    extension = Path(video.filename or "").suffix.lower()
+
+    if extension not in allowed_extensions:
+        raise HTTPException(400, "Unsupported video format.")
+
+    work_dir.mkdir(parents=True, exist_ok=True)
+    output_dir.mkdir(parents=True, exist_ok=True)
+    video_path = work_dir / f"source{extension}"
+
+    try:
+        with video_path.open("wb") as destination:
+            shutil.copyfileobj(video.file, destination)
+
+        if video_path.stat().st_size == 0:
+            raise HTTPException(400, "Uploaded video is empty.")
+
+        source_audio = work_dir / "source_audio.wav"
+        extract_video_audio(video_path, source_audio)
+
+        stems_dir = work_dir / "separated"
+        stems = separate_audio(str(source_audio), str(stems_dir))
+
+        result = transcribe_audio_path(Path(stems["vocals"]))
+        segments = result.get("segments", [])
+
+        if not segments:
+            raise HTTPException(400, "No dialogue segments detected.")
+
+        if len(segments) > 1000:
+            raise HTTPException(400, "Episode has too many dialogue chunks (limit 1000).")
+
+        tts_segments = []
+        for item in segments:
+            text = (item.get("translated_text") or "").strip()
+            if not text:
+                continue
+
+            tts_segments.append({
+                "speaker_id": str(item.get("speaker_id", "unknown")),
+                "voice": item.get("voice") or "ahana",
+                "text": text,
+                "start": float(item["start"]),
+                "end": float(item["end"]),
+            })
+
+        if not tts_segments:
+            raise HTTPException(400, "No Telugu dialogue was generated.")
+
+        audio_dir = work_dir / "tts_audio"
+        manifest = generate_audio_files(tts_segments, audio_dir)
+
+        render_dubbed_video(
+            video_path=video_path,
+            instrumental_path=Path(stems["instrumental"]),
+            manifest=manifest,
+            audio_dir=audio_dir,
+            output_path=output_path,
+        )
+
+        return FileResponse(
+            path=str(output_path),
+            media_type="video/mp4",
+            filename="telugu_dubbed_episode.mp4",
+        )
+
+    except HTTPException:
+        raise
+    except Exception as exc:
+        traceback.print_exc()
+        raise HTTPException(500, f"Automatic dubbing failed: {str(exc)}")
+    finally:
+        await video.close()
+        shutil.rmtree(work_dir, ignore_errors=True)
+
+# Two-step character voice selection workflow
+import json
+from uuid import UUID
+from pydantic import BaseModel, Field
+
+
+class DubGenerateRequest(BaseModel):
+    session_id: str
+    speaker_voices: dict[str, str] = Field(default_factory=dict)
+
+
+
+def process_dub_analysis(session_id: str, video_path: Path, session_dir: Path):
+    """Run the existing analysis pipeline in the background."""
+    import json
+    import time
+    import traceback
+    from backend.audio_separation import separate_audio
+    from backend.video_render import extract_video_audio
+
+    started = time.time()
+
+    def update(stage, progress, message):
+        elapsed = int(time.time() - started)
+        estimate = DUB_PROGRESS[session_id].get("estimated_total", 0)
+        remaining = max(0, estimate - elapsed) if estimate else None
+        DUB_PROGRESS[session_id].update({
+            "stage": stage,
+            "progress": progress,
+            "message": message,
+            "elapsed_seconds": elapsed,
+            "eta_seconds": remaining,
+        })
+
+    try:
+        update("audio_extraction", 5, "Extracting audio from episode...")
+        source_audio = session_dir / "source_audio.wav"
+        extract_video_audio(video_path, source_audio)
+
+        update("voice_separation", 15, "Separating dialogue and background music...")
+        stems_dir = session_dir / "separated"
+        stems = separate_audio(str(source_audio), str(stems_dir))
+
+        update("transcription", 75, "Recognizing Japanese dialogue and translating to Telugu...")
+        result = transcribe_audio_path(Path(stems["vocals"]))
+        segments = result.get("segments", [])
+
+        if not segments:
+            raise RuntimeError("No dialogue segments detected.")
+        if len(segments) > 1000:
+            raise RuntimeError("Too many dialogue chunks (limit 1000).")
+
+        update("character_detection", 92, "Detecting characters and preparing voice profiles...")
+        normalized_segments = []
+        for item in segments:
+            speaker_id = str(item.get("speaker_id", "unknown"))
+            normalized_segments.append({
+                "segment_id": item.get("segment_id"),
+                "speaker_id": speaker_id,
+                "source_text": item.get("source_text", ""),
+                "translated_text": item.get("translated_text", ""),
+                "start": float(item["start"]),
+                "end": float(item["end"]),
+            })
+
+        speaker_ids = sorted({item["speaker_id"] for item in normalized_segments})
+        original_map = result.get("speaker_voice_map", {})
+        default_voice_map = {
+            str(speaker_id): (
+                original_map.get(speaker_id)
+                or original_map.get(str(speaker_id))
+                or "ahana"
+            )
+            for speaker_id in speaker_ids
+        }
+
+        session_data = {
+            "session_id": session_id,
+            "video_path": str(video_path),
+            "instrumental_path": str(Path(stems["instrumental"]).resolve()),
+            "segments": normalized_segments,
+            "speaker_ids": speaker_ids,
+            "default_voice_map": default_voice_map,
+        }
+
+        (session_dir / "analysis.json").write_text(
+            json.dumps(session_data, ensure_ascii=False, indent=2),
+            encoding="utf-8",
+        )
+
+        response_data = {
+            "session_id": session_id,
+            "status": "analysis_completed",
+            "speaker_ids": speaker_ids,
+            "speaker_voice_map": default_voice_map,
+            "segments": normalized_segments,
+            "message": "Choose a voice for each character, then generate the Telugu dub.",
+        }
+
+        update("completed", 100, "Analysis complete. Choose a voice for each character.")
+        DUB_PROGRESS[session_id]["result"] = response_data
+
+    except Exception as exc:
+        traceback.print_exc()
+        DUB_PROGRESS[session_id].update({
+            "stage": "failed",
+            "progress": 0,
+            "message": f"Analysis failed: {str(exc)}",
+            "error": str(exc),
+            "eta_seconds": None,
+            "elapsed_seconds": int(time.time() - started),
+        })
+
+
+@app.post("/dub/analyze")
+async def analyze_dub(background_tasks: BackgroundTasks, video: UploadFile = File(...)):
+    """Save the uploaded episode and start background analysis."""
+    import subprocess
+
+    session_id = str(uuid4())
+    session_dir = DATA / "dub_sessions" / session_id
+    session_dir.mkdir(parents=True, exist_ok=True)
+
+    extension = Path(video.filename or "").suffix.lower()
+    allowed_extensions = {".mp4", ".mkv", ".mov", ".webm", ".avi", ".m4v"}
+
+    if extension not in allowed_extensions:
+        await video.close()
+        shutil.rmtree(session_dir, ignore_errors=True)
+        raise HTTPException(400, "Unsupported video format.")
+
+    video_path = session_dir / f"source{extension}"
+
+    try:
+        with video_path.open("wb") as destination:
+            shutil.copyfileobj(video.file, destination)
+
+        if video_path.stat().st_size == 0:
+            raise HTTPException(400, "Uploaded video is empty.")
+
+        duration = 0.0
+        try:
+            probe = subprocess.run(
+                [
+                    "ffprobe", "-v", "error",
+                    "-show_entries", "format=duration",
+                    "-of", "default=noprint_wrappers=1:nokey=1",
+                    str(video_path),
+                ],
+                capture_output=True, text=True, timeout=30,
+            )
+            duration = float(probe.stdout.strip())
+        except Exception:
+            pass
+
+        # Approximate estimate based on the measured CPU separation speed.
+        estimated_total = max(60, int(duration * 70)) if duration > 0 else 0
+
+        DUB_PROGRESS[session_id] = {
+            "session_id": session_id,
+            "stage": "queued",
+            "progress": 1,
+            "message": "Upload complete. Preparing episode analysis...",
+            "elapsed_seconds": 0,
+            "eta_seconds": estimated_total or None,
+            "estimated_total": estimated_total,
+        }
+
+        background_tasks.add_task(
+            process_dub_analysis, session_id, video_path, session_dir
+        )
+
+        return {
+            "session_id": session_id,
+            "status": "processing",
+            "message": "Upload complete. Episode analysis started.",
+        }
+
+    except HTTPException:
+        shutil.rmtree(session_dir, ignore_errors=True)
+        raise
+    except Exception as exc:
+        shutil.rmtree(session_dir, ignore_errors=True)
+        raise HTTPException(500, f"Could not start analysis: {str(exc)}")
+    finally:
+        await video.close()
+
+
+@app.get("/dub/status/{session_id}")
+async def get_dub_status(session_id: str):
+    try:
+        session_uuid = str(UUID(session_id))
+    except ValueError:
+        raise HTTPException(400, "Invalid session ID.")
+
+    status = DUB_PROGRESS.get(session_uuid)
+    if status is None:
+        raise HTTPException(404, "Analysis session not found.")
+
+    return dict(status)
+
+
+@app.post("/dub/generate")
+async def generate_selected_voice_dub(body: DubGenerateRequest):
+    """Generate the final video using the user's voice choice for each speaker."""
+    import traceback
+    from backend.tts_batch_api import generate_audio_files, VALID_VOICES
+    from backend.video_render import render_dubbed_video
+
+    try:
+        session_uuid = str(UUID(body.session_id))
+    except ValueError:
+        raise HTTPException(400, "Invalid session ID.")
+
+    session_dir = DATA / "dub_sessions" / session_uuid
+    analysis_file = session_dir / "analysis.json"
+
+    if not analysis_file.is_file():
+        raise HTTPException(404, "Analysis session not found. Analyze the video again.")
+
+    try:
+        session_data = json.loads(analysis_file.read_text(encoding="utf-8"))
+        segments = session_data["segments"]
+        speaker_ids = set(session_data["speaker_ids"])
+        default_voice_map = session_data["default_voice_map"]
+
+        unknown_speakers = set(body.speaker_voices) - speaker_ids
+        if unknown_speakers:
+            raise HTTPException(400, f"Unknown speaker IDs: {sorted(unknown_speakers)}")
+
+        voice_map = dict(default_voice_map)
+        voice_map.update(body.speaker_voices)
+
+        for speaker_id, voice in voice_map.items():
+            if voice not in VALID_VOICES:
+                raise HTTPException(400, f"Invalid Mithi voice for {speaker_id}: {voice}")
+
+        tts_segments = []
+        for item in segments:
+            text = (item.get("translated_text") or "").strip()
+            if not text:
+                continue
+
+            speaker_id = str(item["speaker_id"])
+            tts_segments.append({
+                "speaker_id": speaker_id,
+                "voice": voice_map.get(speaker_id, "ahana"),
+                "text": text,
+                "start": float(item["start"]),
+                "end": float(item["end"]),
+            })
+
+        if not tts_segments:
+            raise HTTPException(400, "No Telugu dialogue available.")
+
+        audio_dir = session_dir / "tts_audio"
+        manifest = generate_audio_files(tts_segments, audio_dir)
+
+        output_dir = DATA / "dubbed"
+        output_dir.mkdir(parents=True, exist_ok=True)
+        output_path = output_dir / f"{session_uuid}_character_voices.mp4"
+
+        render_dubbed_video(
+            video_path=Path(session_data["video_path"]),
+            instrumental_path=Path(session_data["instrumental_path"]),
+            manifest=manifest,
+            audio_dir=audio_dir,
+            output_path=output_path,
+        )
+
+        return FileResponse(
+            path=str(output_path),
+            media_type="video/mp4",
+            filename="telugu_character_voice_dub.mp4",
+        )
+
+    except HTTPException:
+        raise
+    except Exception as exc:
+        traceback.print_exc()
+        raise HTTPException(500, f"Dubbing generation failed: {str(exc)}")
