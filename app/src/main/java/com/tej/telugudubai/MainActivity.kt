@@ -46,6 +46,7 @@ import com.google.firebase.auth.FirebaseUser
 import androidx.compose.animation.core.*
 
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 
 import androidx.compose.foundation.shape.CircleShape
 
@@ -200,10 +201,12 @@ private fun AnimeSplashScreen() {
 private fun TeluguDubMainApp(vm: DubViewModel, user: FirebaseUser) {
     val state by vm.state.collectAsState()
     var apiUrl by remember { mutableStateOf(BuildConfig.DEFAULT_API_BASE_URL) }
-    var showSettings by remember { mutableStateOf(false) }
+
     var selectedTab by remember { mutableStateOf("Home") }
-    BackHandler(enabled = selectedTab != "Home") {
-        selectedTab = "Home"
+    var selectedVideo by remember { mutableStateOf<SavedVideo?>(null) }
+    BackHandler(enabled = selectedVideo != null || selectedTab != "Home") {
+        if (selectedVideo != null) selectedVideo = null
+        else selectedTab = "Home"
     }
     val context = LocalContext.current
 
@@ -235,6 +238,12 @@ private fun TeluguDubMainApp(vm: DubViewModel, user: FirebaseUser) {
                 Brush.verticalGradient(listOf(Color(0xFF241638), Ink, Color(0xFF0B0A11)))
             )
         ) {
+            if (selectedVideo != null) {
+                AnimeVideoPlayer(
+                    file = selectedVideo!!.file,
+                    onBack = { selectedVideo = null }
+                )
+            } else {
             Column(Modifier.fillMaxSize()) {
                 Column(
                     Modifier.weight(1f).fillMaxWidth()
@@ -267,7 +276,7 @@ private fun TeluguDubMainApp(vm: DubViewModel, user: FirebaseUser) {
                                 color = Color(0xFFB9A9D1),
                                 style = MaterialTheme.typography.labelSmall)
                         }
-                        IconButton(onClick = { showSettings = !showSettings }) {
+                        IconButton(onClick = { selectedTab = "Settings" }) {
                             Icon(Icons.Default.Settings, "Settings", tint = Color.White)
                         }
                     }
@@ -392,29 +401,7 @@ private fun TeluguDubMainApp(vm: DubViewModel, user: FirebaseUser) {
                         }
                     }
 
-                    if (showSettings) {
-                        Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
-                            Column(
-                                Modifier.padding(16.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Text("Backend server", fontWeight = FontWeight.Bold)
-                                OutlinedTextField(
-                                    value = apiUrl,
-                                    onValueChange = { apiUrl = it },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    singleLine = true,
-                                    label = { Text("API base URL") }
-                                )
-                                Button(onClick = {
-                                    vm.setBaseUrl(apiUrl)
-                                    showSettings = false
-                                }) {
-                                    Text("Save server URL")
-                                }
-                            }
-                        }
-                    }
+
                 } else if (selectedTab == "Voice Studio") {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Surface(
@@ -442,7 +429,7 @@ private fun TeluguDubMainApp(vm: DubViewModel, user: FirebaseUser) {
                             style = MaterialTheme.typography.labelSmall
                         )
                     }
-                    IconButton(onClick = { showSettings = !showSettings }) {
+                    IconButton(onClick = { selectedTab = "Settings" }) {
                         Icon(Icons.Default.Settings, "Settings", tint = Color.White)
                     }
                 }
@@ -670,34 +657,7 @@ private fun TeluguDubMainApp(vm: DubViewModel, user: FirebaseUser) {
                     }
                 }
 
-                if (showSettings) {
-                    Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
-                        Column(
-                            Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Text("Backend server", fontWeight = FontWeight.Bold)
-                            OutlinedTextField(
-                                value = apiUrl,
-                                onValueChange = { apiUrl = it },
-                                modifier = Modifier.fillMaxWidth(),
-                                singleLine = true,
-                                label = { Text("API base URL") }
-                            )
-                            Button(onClick = {
-                                vm.setBaseUrl(apiUrl)
-                                showSettings = false
-                            }) {
-                                Text("Save server URL")
-                            }
-                            Text(
-                                "Use the address where your TeluguDubAI backend is running.",
-                                color = Color.LightGray,
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                        }
-                    }
-                }
+
 
                 Text(
                     "Use videos you own or have permission to dub. Processing requires the AI backend.",
@@ -706,40 +666,117 @@ private fun TeluguDubMainApp(vm: DubViewModel, user: FirebaseUser) {
                 )
                 Spacer(Modifier.height(12.dp))
                 } else if (selectedTab == "My Projects") {
-                    MyVideosScreen(state.savedVideos, vm)
-                } else {
+                    MyVideosScreen(state.savedVideos, vm, onPlay = { selectedVideo = it })
+                } else if (selectedTab == "Profile") {
                     ProfileScreen(user)
+                } else if (selectedTab == "Settings") {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
+                        Text(
+                            "SETTINGS",
+                            color = Color(0xFFFF914D),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold
+                        )
+
+                        Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
+                            Column(
+                                Modifier.padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Text("Backend server", fontWeight = FontWeight.Bold)
+                                OutlinedTextField(
+                                    value = apiUrl,
+                                    onValueChange = { apiUrl = it },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    singleLine = true,
+                                    label = { Text("API base URL") }
+                                )
+                                Button(
+                                    onClick = { vm.setBaseUrl(apiUrl) },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text("Save server URL")
+                                }
+                                Text(
+                                    "Enter the address where your TeluguDubAI backend is running.",
+                                    color = Color.LightGray,
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
+                        }
+
+                        Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
+                            Column(
+                                Modifier.padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text("Video Player", fontWeight = FontWeight.Bold)
+                                Text("Playback speeds: 0.5x to 2x")
+                                Text("Audio and subtitles: available embedded tracks")
+                                Text("Telugu subtitles require a Telugu subtitle track.")
+                            }
+                        }
+
+                        Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
+                            Column(Modifier.padding(16.dp)) {
+                                Text("TeluguDub AI", fontWeight = FontWeight.Bold)
+                                Text("Anime dubbing studio")
+                                Text("Version 1.0")
+                            }
+                        }
+                    }
                 }
 
                 }
+                val navItems = listOf(
+                    Triple("Home", Icons.Default.Home, "Home"),
+                    Triple("Voice Studio", Icons.Default.Mic, "Studio"),
+                    Triple("My Projects", Icons.Default.VideoLibrary, "Projects"),
+                    Triple("Profile", Icons.Default.Person, "Profile"),
+                    Triple("Settings", Icons.Default.Settings, "Settings")
+                )
                 Row(
                     modifier = Modifier.fillMaxWidth()
                         .navigationBarsPadding()
-                        .background(Panel, RoundedCornerShape(18.dp))
-                        .padding(8.dp),
-                    horizontalArrangement = Arrangement.SpaceEvenly
+                        .background(Panel, RoundedCornerShape(20.dp))
+                        .padding(horizontal = 4.dp, vertical = 7.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    TextButton(onClick = { selectedTab = "Home" }) {
-                        Icon(Icons.Default.Home, null)
-                        Spacer(Modifier.width(6.dp))
-                        Text("Home")
-                    }
-                    TextButton(onClick = { selectedTab = "Voice Studio" }) {
-                        Icon(Icons.Default.Mic, null)
-                        Spacer(Modifier.width(4.dp))
-                        Text("Voice Studio")
-                    }
-                    TextButton(onClick = { selectedTab = "My Projects" }) {
-                        Icon(Icons.Default.VideoLibrary, null)
-                        Spacer(Modifier.width(6.dp))
-                        Text("My Projects")
-                    }
-                    TextButton(onClick = { selectedTab = "Profile" }) {
-                        Icon(Icons.Default.Person, null)
-                        Spacer(Modifier.width(6.dp))
-                        Text("Profile")
+                    navItems.forEach { item ->
+                        val selected = selectedTab == item.first
+                        Column(
+                            modifier = Modifier.weight(1f)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(
+                                    if (selected) Violet.copy(alpha = 0.22f)
+                                    else Color.Transparent
+                                )
+                                .clickable { selectedTab = item.first }
+                                .padding(vertical = 8.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Icon(
+                                item.second,
+                                contentDescription = item.first,
+                                tint = if (selected) Pink else Color(0xFFB8AEC7),
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Text(
+                                item.third,
+                                color = if (selected) Color.White else Color(0xFFB8AEC7),
+                                style = MaterialTheme.typography.labelSmall,
+                                maxLines = 1,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
+                            )
+                        }
                     }
                 }
+            }
             }
         }
     }
@@ -819,9 +856,9 @@ private fun AnimeHeroBanner() {
         label = "rotation"
     )
     val pulse = transition.animateFloat(
-        0.35f, 0.9f,
+        0.45f, 1f,
         infiniteRepeatable(
-            tween(1400, easing = FastOutSlowInEasing),
+            tween(1200, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
         label = "pulse"
@@ -839,7 +876,7 @@ private fun AnimeHeroBanner() {
             ).padding(20.dp)
         ) {
             Box(
-                Modifier.align(Alignment.CenterEnd).size(140.dp)
+                Modifier.align(Alignment.CenterEnd).size(170.dp)
                     .graphicsLayer {
                         rotationZ = rotation.value
                         alpha = pulse.value
@@ -847,32 +884,169 @@ private fun AnimeHeroBanner() {
                     .border(2.dp, Color(0xFFFFA52F), CircleShape)
             )
             Box(
-                Modifier.align(Alignment.CenterEnd).padding(17.dp).size(100.dp)
+                Modifier.align(Alignment.CenterEnd).padding(15.dp).size(140.dp)
                     .rotate(-rotation.value)
                     .border(2.dp, Color(0xFFFFD47A), CircleShape)
             )
+
+            // Original anime-inspired hero illustration drawn in Compose.
+            androidx.compose.foundation.Canvas(
+                Modifier.align(Alignment.CenterEnd).size(width = 158.dp, height = 178.dp)
+            ) {
+                val w = size.width
+                val h = size.height
+                val centerX = w * 0.52f
+
+                // Golden aura behind the character.
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        listOf(Color(0x99FF9D27), Color(0x33FF5B24), Color.Transparent),
+                        center = androidx.compose.ui.geometry.Offset(centerX, h * 0.48f),
+                        radius = w * 0.58f
+                    ),
+                    radius = w * 0.58f,
+                    center = androidx.compose.ui.geometry.Offset(centerX, h * 0.48f)
+                )
+
+                // Blue lightning streaks.
+                for (i in 0..2) {
+                    val x = w * (0.08f + i * 0.12f)
+                    drawLine(
+                        Color(0xFF48CFFF).copy(alpha = pulse.value),
+                        androidx.compose.ui.geometry.Offset(x, h * 0.18f),
+                        androidx.compose.ui.geometry.Offset(x + 10f, h * 0.34f),
+                        strokeWidth = 3f
+                    )
+                    drawLine(
+                        Color(0xFF48CFFF).copy(alpha = pulse.value),
+                        androidx.compose.ui.geometry.Offset(x + 10f, h * 0.34f),
+                        androidx.compose.ui.geometry.Offset(x - 2f, h * 0.43f),
+                        strokeWidth = 3f
+                    )
+                }
+
+                // Shoulder cloak and upper body.
+                val body = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(w * 0.12f, h)
+                    lineTo(w * 0.24f, h * 0.72f)
+                    lineTo(w * 0.39f, h * 0.63f)
+                    lineTo(w * 0.65f, h * 0.63f)
+                    lineTo(w * 0.82f, h * 0.73f)
+                    lineTo(w * 0.96f, h)
+                    close()
+                }
+                drawPath(
+                    body,
+                    Brush.linearGradient(
+                        listOf(Color(0xFF171526), Color(0xFF59304F), Color(0xFF171526))
+                    )
+                )
+
+                // Neck.
+                drawRect(
+                    Color(0xFFB96F55),
+                    topLeft = androidx.compose.ui.geometry.Offset(w * 0.43f, h * 0.57f),
+                    size = androidx.compose.ui.geometry.Size(w * 0.18f, h * 0.14f)
+                )
+
+                // Face.
+                drawCircle(
+                    Color(0xFFD99A75),
+                    radius = w * 0.205f,
+                    center = androidx.compose.ui.geometry.Offset(centerX, h * 0.43f)
+                )
+
+                // Spiky hair silhouette.
+                val hair = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(w * 0.29f, h * 0.43f)
+                    lineTo(w * 0.20f, h * 0.25f)
+                    lineTo(w * 0.35f, h * 0.30f)
+                    lineTo(w * 0.32f, h * 0.10f)
+                    lineTo(w * 0.48f, h * 0.25f)
+                    lineTo(w * 0.57f, h * 0.04f)
+                    lineTo(w * 0.64f, h * 0.25f)
+                    lineTo(w * 0.82f, h * 0.13f)
+                    lineTo(w * 0.75f, h * 0.34f)
+                    lineTo(w * 0.79f, h * 0.48f)
+                    lineTo(w * 0.68f, h * 0.37f)
+                    lineTo(w * 0.33f, h * 0.38f)
+                    close()
+                }
+                drawPath(
+                    hair,
+                    Brush.linearGradient(
+                        listOf(Color(0xFFFFB13B), Color(0xFF9D3C27), Color(0xFF291B36))
+                    )
+                )
+
+                // Eyes and glowing gaze.
+                drawLine(
+                    Color(0xFFFFE7B0),
+                    androidx.compose.ui.geometry.Offset(w * 0.38f, h * 0.45f),
+                    androidx.compose.ui.geometry.Offset(w * 0.47f, h * 0.46f),
+                    strokeWidth = 3f
+                )
+                drawLine(
+                    Color(0xFFFFE7B0),
+                    androidx.compose.ui.geometry.Offset(w * 0.57f, h * 0.46f),
+                    androidx.compose.ui.geometry.Offset(w * 0.67f, h * 0.45f),
+                    strokeWidth = 3f
+                )
+                drawCircle(
+                    Color(0xFFFF6B28).copy(alpha = pulse.value),
+                    radius = 3.5f,
+                    center = androidx.compose.ui.geometry.Offset(w * 0.43f, h * 0.455f)
+                )
+                drawCircle(
+                    Color(0xFFFF6B28).copy(alpha = pulse.value),
+                    radius = 3.5f,
+                    center = androidx.compose.ui.geometry.Offset(w * 0.62f, h * 0.455f)
+                )
+
+                // Fire-like aura sparks.
+                for (i in 0..4) {
+                    val x = w * (0.12f + i * 0.17f)
+                    drawCircle(
+                        Color(0xFFFFB13B).copy(alpha = pulse.value),
+                        radius = 2.5f + (i % 2) * 2f,
+                        center = androidx.compose.ui.geometry.Offset(x, h * (0.65f - (i % 3) * 0.1f))
+                    )
+                }
+            }
+
             Column(
-                Modifier.fillMaxWidth(0.78f),
+                Modifier.fillMaxWidth(0.72f),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text("✦  YOUR ANIME, YOUR LANGUAGE",
-                    color = Color(0xFFFFD47A), fontWeight = FontWeight.Bold,
-                    style = MaterialTheme.typography.labelSmall)
-                Text("Watch Anime...\nin Telugu.",
-                    color = Color.White, fontWeight = FontWeight.Black,
-                    style = MaterialTheme.typography.headlineLarge)
-                Text("Bring every character to life with expressive Telugu voices.",
-                    color = Color(0xFFE0D3ED))
-                Text("⚡  CHARACTER-WISE AI DUBBING",
-                    color = Color(0xFFFFB64D), fontWeight = FontWeight.Bold,
-                    style = MaterialTheme.typography.labelSmall)
+                Text(
+                    "✦  YOUR ANIME, YOUR LANGUAGE",
+                    color = Color(0xFFFFD47A),
+                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.labelSmall
+                )
+                Text(
+                    "Watch Anime...\nin Telugu.",
+                    color = Color.White,
+                    fontWeight = FontWeight.Black,
+                    style = MaterialTheme.typography.headlineLarge
+                )
+                Text(
+                    "Bring every character to life with expressive Telugu voices.",
+                    color = Color(0xFFE0D3ED)
+                )
+                Text(
+                    "⚡  CHARACTER-WISE AI DUBBING",
+                    color = Color(0xFFFFB64D),
+                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.labelSmall
+                )
             }
         }
     }
 }
 
 @Composable
-private fun MyVideosScreen(videos: List<SavedVideo>, vm: DubViewModel) {
+private fun MyVideosScreen(videos: List<SavedVideo>, vm: DubViewModel, onPlay: (SavedVideo) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
@@ -918,8 +1092,13 @@ private fun MyVideosScreen(videos: List<SavedVideo>, vm: DubViewModel) {
 
         videos.forEach { video ->
             Card(
-                colors = CardDefaults.cardColors(containerColor = Panel),
-                shape = RoundedCornerShape(18.dp)
+                onClick = { onPlay(video) },
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF21172F)),
+                shape = RoundedCornerShape(18.dp),
+                border = androidx.compose.foundation.BorderStroke(
+                    1.dp, Violet.copy(alpha = 0.35f)
+                )
             ) {
                 Row(
                     Modifier.fillMaxWidth().padding(14.dp),
@@ -953,7 +1132,7 @@ private fun MyVideosScreen(videos: List<SavedVideo>, vm: DubViewModel) {
                                 leadingIcon = { Icon(Icons.Default.PlayArrow, null) },
                                 onClick = {
                                     menuVideo = null
-                                    playSavedVideo(context, video.file)
+                                    onPlay(video)
                                 }
                             )
                             DropdownMenuItem(
@@ -1053,53 +1232,125 @@ private fun CharacterVoiceCard(
 ) {
     var expanded by remember(speakerId) { mutableStateOf(false) }
 
-    Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF21172F)),
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp, Violet.copy(alpha = 0.45f)
+        )
+    ) {
         Column(
-            Modifier.fillMaxWidth().padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.Person, null, tint = Violet)
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    speakerId.replaceFirstChar { it.uppercase() },
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.weight(1f)
-                )
-                Box {
-                    OutlinedButton(onClick = { expanded = true }) {
-                        Text(voice.replaceFirstChar { it.uppercase() })
-                        Icon(Icons.Default.ArrowDropDown, null)
-                    }
-                    DropdownMenu(
-                        expanded = expanded,
-                        onDismissRequest = { expanded = false }
-                    ) {
-                        AllVoices.forEach { option ->
-                            DropdownMenuItem(
-                                text = { Text(option.replaceFirstChar { it.uppercase() }) },
-                                onClick = {
-                                    onVoiceSelected(option)
-                                    expanded = false
-                                }
-                            )
-                        }
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = Violet.copy(alpha = 0.2f)
+                ) {
+                    Icon(
+                        Icons.Default.Person,
+                        contentDescription = "Character",
+                        tint = Pink,
+                        modifier = Modifier.padding(12.dp).size(26.dp)
+                    )
+                }
+
+                Spacer(Modifier.width(12.dp))
+
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        speakerId.replaceFirstChar { it.uppercase() },
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                    Text(
+                        "ANIME CHARACTER PROFILE",
+                        color = Color(0xFFB8AEC7),
+                        style = MaterialTheme.typography.labelSmall
+                    )
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(50.dp),
+                    color = Pink.copy(alpha = 0.15f)
+                ) {
+                    Text(
+                        "${segments.size} lines",
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        color = Pink,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+
+            Divider(color = Violet.copy(alpha = 0.3f))
+
+            Text(
+                "ASSIGNED TELUGU VOICE",
+                color = Violet,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold
+            )
+
+            Box {
+                OutlinedButton(
+                    onClick = { expanded = true },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Icon(Icons.Default.GraphicEq, null, tint = Pink)
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        voice.replaceFirstChar { it.uppercase() },
+                        modifier = Modifier.weight(1f)
+                    )
+                    Icon(Icons.Default.ArrowDropDown, null)
+                }
+
+                DropdownMenu(
+                    expanded = expanded,
+                    onDismissRequest = { expanded = false }
+                ) {
+                    AllVoices.forEach { option ->
+                        DropdownMenuItem(
+                            text = {
+                                Text(option.replaceFirstChar { it.uppercase() })
+                            },
+                            onClick = {
+                                onVoiceSelected(option)
+                                expanded = false
+                            }
+                        )
                     }
                 }
             }
 
-            Text(
-                "${segments.size} dialogue segments",
-                color = Color(0xFFB8AEC7),
-                style = MaterialTheme.typography.labelSmall
-            )
-
-            segments.take(2).forEach { segment ->
+            if (segments.isNotEmpty()) {
                 Text(
-                    segment.translated_text,
-                    color = Color(0xFFC8BED5),
-                    style = MaterialTheme.typography.bodySmall
+                    "DIALOGUE PREVIEW",
+                    color = Violet,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold
                 )
+
+                segments.take(2).forEach { segment ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        Text("❝", color = Pink)
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            segment.translated_text,
+                            color = Color(0xFFE4D9EF),
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                }
             }
         }
     }

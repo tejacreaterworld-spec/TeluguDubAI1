@@ -148,7 +148,7 @@ fun ProfileScreen(user: FirebaseUser) {
         verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
         Text(
-            "MY PROFILE",
+            "YOUR ANIME UNIVERSE",
             color = AuthViolet,
             style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.Bold
@@ -156,10 +156,11 @@ fun ProfileScreen(user: FirebaseUser) {
 
         Card(
             modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(
-                containerColor = Color(0xFF211A30)
-            ),
-            shape = RoundedCornerShape(28.dp)
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF21172F)),
+            shape = RoundedCornerShape(28.dp),
+            border = androidx.compose.foundation.BorderStroke(
+                1.dp, AuthViolet.copy(alpha = 0.45f)
+            )
         ) {
             Column(
                 modifier = Modifier.fillMaxWidth().padding(24.dp),
@@ -168,7 +169,7 @@ fun ProfileScreen(user: FirebaseUser) {
             ) {
                 Box(
                     modifier = Modifier
-                        .size(100.dp)
+                        .size(104.dp)
                         .background(
                             Brush.linearGradient(
                                 listOf(AuthViolet, Color(0xFF3478F6), AuthPink)
@@ -190,7 +191,7 @@ fun ProfileScreen(user: FirebaseUser) {
                 Text(
                     user.displayName ?: "TeluguDub AI User",
                     color = Color.White,
-                    style = MaterialTheme.typography.titleLarge,
+                    style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold
                 )
 
@@ -200,38 +201,83 @@ fun ProfileScreen(user: FirebaseUser) {
                     style = MaterialTheme.typography.bodyMedium
                 )
 
-                HorizontalDivider(color = Color(0xFF49375F))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
+                Surface(
+                    color = AuthViolet.copy(alpha = 0.16f),
+                    shape = RoundedCornerShape(50.dp)
                 ) {
-                    Icon(
-                        Icons.Default.VerifiedUser,
-                        null,
-                        tint = AuthViolet
-                    )
-                    Spacer(Modifier.width(12.dp))
-                    Text(
-                        "TeluguDub AI Account",
-                        color = Color.White,
-                        fontWeight = FontWeight.Medium
-                    )
-                }
-
-                Button(
-                    onClick = { auth.signOut() },
-                    modifier = Modifier.fillMaxWidth().height(54.dp),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFF6D315C)
-                    )
-                ) {
-                    Icon(Icons.Default.Logout, null)
-                    Spacer(Modifier.width(9.dp))
-                    Text("LOGOUT", fontWeight = FontWeight.Bold)
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            Icons.Default.VerifiedUser,
+                            null,
+                            tint = AuthViolet,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            "TELUGUDUB AI ACCOUNT",
+                            color = Color.White,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                 }
             }
+        }
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF211A30)),
+            shape = RoundedCornerShape(20.dp)
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Text(
+                    "ACCOUNT DETAILS",
+                    color = AuthViolet,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.Email, null, tint = AuthPink)
+                    Spacer(Modifier.width(12.dp))
+                    Column {
+                        Text("Email address", color = Color(0xFFBDB0D1),
+                            style = MaterialTheme.typography.labelSmall)
+                        Text(user.email ?: "Not available", color = Color.White)
+                    }
+                }
+                HorizontalDivider(color = Color(0xFF49375F))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.Security, null, tint = AuthPink)
+                    Spacer(Modifier.width(12.dp))
+                    Column {
+                        Text("Account status", color = Color(0xFFBDB0D1),
+                            style = MaterialTheme.typography.labelSmall)
+                        Text(
+                            if (user.isEmailVerified) "Email verified" else "Active account",
+                            color = Color.White
+                        )
+                    }
+                }
+            }
+        }
+
+        Button(
+            onClick = { auth.signOut() },
+            modifier = Modifier.fillMaxWidth().height(56.dp),
+            shape = RoundedCornerShape(16.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = Color(0xFF6D315C)
+            )
+        ) {
+            Icon(Icons.Default.Logout, null)
+            Spacer(Modifier.width(9.dp))
+            Text("LOG OUT", fontWeight = FontWeight.Bold)
         }
     }
 }
