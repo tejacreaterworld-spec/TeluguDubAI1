@@ -36,11 +36,22 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
+
+import androidx.compose.animation.core.*
+
+import androidx.compose.foundation.border
+
+import androidx.compose.foundation.shape.CircleShape
+
+import androidx.compose.ui.draw.rotate
+
+import kotlinx.coroutines.delay
 
 private val Ink = Color(0xFF100D19)
 private val Panel = Color(0xFF211A30)
@@ -62,6 +73,12 @@ class MainActivity : ComponentActivity() {
 fun TeluguDubApp(vm: DubViewModel = viewModel()) {
     val auth = remember { FirebaseAuth.getInstance() }
     var user by remember { mutableStateOf(auth.currentUser) }
+    var showSplash by remember { mutableStateOf(true) }
+
+    LaunchedEffect(Unit) {
+        delay(3000)
+        showSplash = false
+    }
 
     DisposableEffect(auth) {
         val listener = FirebaseAuth.AuthStateListener { user = it.currentUser }
@@ -69,7 +86,9 @@ fun TeluguDubApp(vm: DubViewModel = viewModel()) {
         onDispose { auth.removeAuthStateListener(listener) }
     }
 
-    if (user == null) {
+    if (showSplash) {
+        AnimeSplashScreen()
+    } else if (user == null) {
         AuthScreen()
     } else {
         TeluguDubMainApp(vm, user!!)
@@ -77,6 +96,107 @@ fun TeluguDubApp(vm: DubViewModel = viewModel()) {
 }
 
 @Composable
+private fun AnimeSplashScreen() {
+    val transition = rememberInfiniteTransition(label = "chakra")
+    val rotation by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(6000, easing = LinearEasing)
+        ),
+        label = "rotation"
+    )
+    val pulse by transition.animateFloat(
+        initialValue = 0.94f,
+        targetValue = 1.06f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1000, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "pulse"
+    )
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(
+                Brush.verticalGradient(
+                    listOf(Color(0xFF080611), Color(0xFF1B0D18), Color(0xFF080611))
+                )
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            modifier = Modifier
+                .size(290.dp)
+                .background(
+                    Brush.radialGradient(
+                        listOf(Color(0x66FF7A18), Color(0x22FF9D00), Color.Transparent)
+                    ),
+                    CircleShape
+                )
+        )
+
+        Box(
+            modifier = Modifier
+                .size(238.dp)
+                .rotate(rotation)
+                .border(
+                    4.dp,
+                    Brush.sweepGradient(
+                        listOf(Color(0xFFFF4D00), Color(0xFFFFD54A),
+                            Color(0x44FF6D00), Color(0xFFFF8A00))
+                    ),
+                    CircleShape
+                )
+        )
+
+        Box(
+            modifier = Modifier
+                .size(208.dp)
+                .rotate(-rotation * 0.65f)
+                .border(
+                    2.dp,
+                    Brush.sweepGradient(
+                        listOf(Color.Transparent, Color(0xFFFFC247),
+                            Color.Transparent, Color(0xFFFF6D00))
+                    ),
+                    CircleShape
+                )
+        )
+
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Image(
+                painter = painterResource(R.drawable.telugudub_logo),
+                contentDescription = "TeluguDub AI Logo",
+                modifier = Modifier
+                    .size(142.dp)
+                    .graphicsLayer {
+                        scaleX = pulse
+                        scaleY = pulse
+                    },
+                contentScale = ContentScale.Fit
+            )
+            Spacer(modifier = Modifier.height(30.dp))
+            Text(
+                "TELUGUDUB AI",
+                color = Color(0xFFFFC247),
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.ExtraBold
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            Text(
+                "UNLEASH THE POWER OF ANIME",
+                color = Color(0xFFFF914D),
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold
+            )
+        }
+    }
+}@Composable
 private fun TeluguDubMainApp(vm: DubViewModel, user: FirebaseUser) {
     val state by vm.state.collectAsState()
     var apiUrl by remember { mutableStateOf(BuildConfig.DEFAULT_API_BASE_URL) }
