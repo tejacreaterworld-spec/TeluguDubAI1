@@ -3,6 +3,8 @@
     <application
         android:allowBackup="true"
         android:label="TeluguDub AI"
+        android:icon="@drawable/telugudub_logo"
+        android:roundIcon="@drawable/telugudub_logo"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.Light.NoActionBar"
         android:usesCleartextTraffic="true">

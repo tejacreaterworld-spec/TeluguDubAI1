@@ -14,6 +14,7 @@ import android.content.Intent
 import android.content.ContentValues
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -81,6 +82,9 @@ private fun TeluguDubMainApp(vm: DubViewModel, user: FirebaseUser) {
     var apiUrl by remember { mutableStateOf(BuildConfig.DEFAULT_API_BASE_URL) }
     var showSettings by remember { mutableStateOf(false) }
     var selectedTab by remember { mutableStateOf("Home") }
+    BackHandler(enabled = selectedTab != "Home") {
+        selectedTab = "Home"
+    }
     val context = LocalContext.current
 
     LaunchedEffect(selectedTab) {
@@ -111,12 +115,13 @@ private fun TeluguDubMainApp(vm: DubViewModel, user: FirebaseUser) {
                 Brush.verticalGradient(listOf(Color(0xFF241638), Ink, Color(0xFF0B0A11)))
             )
         ) {
-            Column(
-                Modifier.fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(18.dp)
-            ) {
+            Column(Modifier.fillMaxSize()) {
+                Column(
+                    Modifier.weight(1f).fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(18.dp)
+                ) {
                 if (selectedTab == "Home") {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -614,8 +619,10 @@ private fun TeluguDubMainApp(vm: DubViewModel, user: FirebaseUser) {
                     ProfileScreen(user)
                 }
 
+                }
                 Row(
                     modifier = Modifier.fillMaxWidth()
+                        .navigationBarsPadding()
                         .background(Panel, RoundedCornerShape(18.dp))
                         .padding(8.dp),
                     horizontalArrangement = Arrangement.SpaceEvenly
