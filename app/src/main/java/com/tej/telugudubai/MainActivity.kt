@@ -272,35 +272,7 @@ private fun TeluguDubMainApp(vm: DubViewModel, user: FirebaseUser) {
                         }
                     }
 
-                    Card(
-                        shape = RoundedCornerShape(26.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFF241536))
-                    ) {
-                        Box(
-                            Modifier.fillMaxWidth().background(
-                                Brush.linearGradient(
-                                    listOf(Color(0xFF542A83), Color(0xFF172B59), Color(0xFF100D19))
-                                )
-                            ).padding(22.dp)
-                        ) {
-                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                Text("✦  YOUR ANIME, YOUR LANGUAGE",
-                                    color = Color(0xFFFFD47A),
-                                    fontWeight = FontWeight.Bold,
-                                    style = MaterialTheme.typography.labelSmall)
-                                Text("Watch Anime...\nin Telugu.",
-                                    color = Color.White,
-                                    fontWeight = FontWeight.Black,
-                                    style = MaterialTheme.typography.headlineLarge)
-                                Text("Bring every character to life with expressive Telugu voices.",
-                                    color = Color(0xFFD8C9E8))
-                                Text("✧  CHARACTER-WISE AI DUBBING",
-                                    color = Color(0xFF70DFFF),
-                                    fontWeight = FontWeight.Bold,
-                                    style = MaterialTheme.typography.labelSmall)
-                            }
-                        }
-                    }
+                    AnimeHeroBanner()
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -840,6 +812,68 @@ private fun saveVideoToGallery(context: android.content.Context, file: java.io.F
 }
 
 @Composable
+
+@Composable
+private fun AnimeHeroBanner() {
+    val transition = rememberInfiniteTransition(label = "hero_chakra")
+    val rotation = transition.animateFloat(
+        0f, 360f,
+        infiniteRepeatable(tween(9000, easing = LinearEasing)),
+        label = "rotation"
+    )
+    val pulse = transition.animateFloat(
+        0.35f, 0.9f,
+        infiniteRepeatable(
+            tween(1400, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "pulse"
+    )
+
+    Card(
+        shape = RoundedCornerShape(26.dp),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF160F22))
+    ) {
+        Box(
+            Modifier.fillMaxWidth().background(
+                Brush.linearGradient(
+                    listOf(Color(0xFF54245F), Color(0xFF25204B), Color(0xFF100D19))
+                )
+            ).padding(20.dp)
+        ) {
+            Box(
+                Modifier.align(Alignment.CenterEnd).size(140.dp)
+                    .graphicsLayer {
+                        rotationZ = rotation.value
+                        alpha = pulse.value
+                    }
+                    .border(2.dp, Color(0xFFFFA52F), CircleShape)
+            )
+            Box(
+                Modifier.align(Alignment.CenterEnd).padding(17.dp).size(100.dp)
+                    .rotate(-rotation.value)
+                    .border(2.dp, Color(0xFFFFD47A), CircleShape)
+            )
+            Column(
+                Modifier.fillMaxWidth(0.78f),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text("✦  YOUR ANIME, YOUR LANGUAGE",
+                    color = Color(0xFFFFD47A), fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.labelSmall)
+                Text("Watch Anime...\nin Telugu.",
+                    color = Color.White, fontWeight = FontWeight.Black,
+                    style = MaterialTheme.typography.headlineLarge)
+                Text("Bring every character to life with expressive Telugu voices.",
+                    color = Color(0xFFE0D3ED))
+                Text("⚡  CHARACTER-WISE AI DUBBING",
+                    color = Color(0xFFFFB64D), fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.labelSmall)
+            }
+        }
+    }
+}
+
 private fun MyVideosScreen(videos: List<SavedVideo>, vm: DubViewModel) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
