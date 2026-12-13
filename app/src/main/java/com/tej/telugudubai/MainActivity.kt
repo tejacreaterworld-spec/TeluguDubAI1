@@ -810,9 +810,6 @@ private fun saveVideoToGallery(context: android.content.Context, file: java.io.F
         throw e
     }
 }
-
-@Composable
-
 @Composable
 private fun AnimeHeroBanner() {
     val transition = rememberInfiniteTransition(label = "hero_chakra")
@@ -874,6 +871,7 @@ private fun AnimeHeroBanner() {
     }
 }
 
+@Composable
 private fun MyVideosScreen(videos: List<SavedVideo>, vm: DubViewModel) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
