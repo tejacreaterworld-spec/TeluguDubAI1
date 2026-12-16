@@ -214,6 +214,13 @@ private fun TeluguDubMainApp(vm: DubViewModel, user: FirebaseUser) {
         if (selectedTab == "My Projects") vm.refreshSavedVideos()
     }
 
+
+    LaunchedEffect(selectedVideo?.sessionId) {
+        selectedVideo?.sessionId?.let { sessionId ->
+            vm.loadDubSession(sessionId)
+        }
+    }
+
     val picker = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri: Uri? ->
@@ -241,6 +248,33 @@ private fun TeluguDubMainApp(vm: DubViewModel, user: FirebaseUser) {
             if (selectedVideo != null) {
                 AnimeVideoPlayer(
                     file = selectedVideo!!.file,
+                    sessionId = selectedVideo!!.sessionId,
+                    segments = if (selectedVideo!!.sessionId != null) state.segments else emptyList(),
+                    onEditSegment = { segmentId, text, done ->
+                        selectedVideo?.sessionId?.let { sessionId ->
+                            vm.editDubSegment(sessionId, segmentId, text, done)
+                        } ?: done(null)
+                    },
+                    onPreviewSegment = { segmentId, version, done ->
+                        selectedVideo?.sessionId?.let { sessionId ->
+                            vm.downloadSegmentPreview(sessionId, segmentId, version, done)
+                        } ?: done(null)
+                    },
+                    onConfirmSegment = { segmentId, version, done ->
+                        selectedVideo?.sessionId?.let { sessionId ->
+                            vm.confirmDubSegment(sessionId, segmentId, version) { success ->
+                                done(success)
+                            }
+                        } ?: done(false)
+                    },
+                    onExportEdits = {
+                        selectedVideo!!.sessionId?.let { sessionId ->
+                            vm.exportEditedDub(sessionId) { savedVideo ->
+                                if (savedVideo != null) selectedVideo = savedVideo
+                            }
+                        }
+                    },
+                    isEditing = state.loading,
                     onBack = { selectedVideo = null }
                 )
             } else {

@@ -40,7 +40,7 @@ def get_diarizer():
             ),
             clustering=sherpa_onnx.FastClusteringConfig(
                 num_clusters=-1,
-                threshold=0.7
+                threshold=0.5
             ),
             min_duration_on=0.3,
             min_duration_off=0.5
@@ -248,7 +248,7 @@ from faster_whisper import WhisperModel
 
 whisper_model = None
 
-def transcribe_audio_path(audio_path: Path):
+def transcribe_audio_path(audio_path: Path, diarization_audio_path: Path = None):
     """Transcribe an existing audio file without deleting it."""
     global whisper_model
 
@@ -263,7 +263,7 @@ def transcribe_audio_path(audio_path: Path):
             compute_type="int8"
         )
 
-    speaker_segments = detect_speakers(audio_path)
+    speaker_segments = detect_speakers(diarization_audio_path or audio_path)
     speaker_voice_map = assign_speaker_voices(speaker_segments)
 
     segments, info = whisper_model.transcribe(
@@ -439,6 +439,8 @@ from backend.tts_batch_api import (
     generate_batch,
 )
 app.include_router(tts_batch_router)
+from backend.dub_segment_edit_api import router as dub_segment_edit_router
+app.include_router(dub_segment_edit_router)
 
 
 
@@ -542,10 +544,24 @@ from pydantic import BaseModel, Field
 class DubGenerateRequest(BaseModel):
     session_id: str
     speaker_voices: dict[str, str] = Field(default_factory=dict)
+    segment_emotions: dict[str, str] = Field(default_factory=dict)
+
+
+class DubSegmentEditRequest(BaseModel):
+    session_id: str
+    segment_id: str
+    text: str | None = Field(default=None, min_length=1, max_length=1000)
+    voice: str | None = None
+    emotion: str | None = Field(default=None, pattern="^(normal|powerful|angry|sad|calm|excited)$")
 
 
 
-def process_dub_analysis(session_id: str, video_path: Path, session_dir: Path):
+class DubSegmentSelectRequest(BaseModel):
+    session_id: str
+    segment_id: str
+    version: int = Field(ge=1)
+
+def process_dub_analysis(session_id: str, video_path: Path, session_dir: Path, reuse_audio: bool = False):
     """Run the existing analysis pipeline in the background."""
     import json
     import time
@@ -570,14 +586,32 @@ def process_dub_analysis(session_id: str, video_path: Path, session_dir: Path):
     try:
         update("audio_extraction", 5, "Extracting audio from episode...")
         source_audio = session_dir / "source_audio.wav"
-        extract_video_audio(video_path, source_audio)
+        if reuse_audio:
+            if not source_audio.is_file():
+                raise FileNotFoundError(f"Existing audio not found: {source_audio}")
+            update("audio_extraction", 5, "Using existing extracted episode audio...")
+        else:
+            extract_video_audio(video_path, source_audio)
 
         update("voice_separation", 15, "Separating dialogue and background music...")
         stems_dir = session_dir / "separated"
-        stems = separate_audio(str(source_audio), str(stems_dir))
+
+        def separation_progress(fraction):
+            percent = 15 + int(fraction * 55)
+            update(
+                "voice_separation",
+                percent,
+                f"Separating dialogue and background music... {percent}%"
+            )
+
+        stems = separate_audio(
+            str(source_audio),
+            str(stems_dir),
+            progress_callback=separation_progress
+        )
 
         update("transcription", 75, "Recognizing Japanese dialogue and translating to Telugu...")
-        result = transcribe_audio_path(Path(stems["vocals"]))
+        result = transcribe_audio_path(Path(stems["vocals"]), source_audio)
         segments = result.get("segments", [])
 
         if not segments:
@@ -587,10 +621,10 @@ def process_dub_analysis(session_id: str, video_path: Path, session_dir: Path):
 
         update("character_detection", 92, "Detecting characters and preparing voice profiles...")
         normalized_segments = []
-        for item in segments:
+        for segment_index, item in enumerate(segments):
             speaker_id = str(item.get("speaker_id", "unknown"))
             normalized_segments.append({
-                "segment_id": item.get("segment_id"),
+                "segment_id": str(item.get("segment_id")) if item.get("segment_id") is not None else f"seg_{segment_index:04d}",
                 "speaker_id": speaker_id,
                 "source_text": item.get("source_text", ""),
                 "translated_text": item.get("translated_text", ""),
@@ -599,7 +633,7 @@ def process_dub_analysis(session_id: str, video_path: Path, session_dir: Path):
             })
 
         speaker_ids = sorted({item["speaker_id"] for item in normalized_segments})
-        original_map = result.get("speaker_voice_map", {})
+        original_map = {str(k): v for k, v in result.get("speaker_voice_map", {}).items()}
         default_voice_map = {
             str(speaker_id): (
                 original_map.get(speaker_id)
@@ -721,6 +755,47 @@ async def analyze_dub(background_tasks: BackgroundTasks, video: UploadFile = Fil
         await video.close()
 
 
+
+@app.post("/dub/analyze-existing/{session_id}")
+async def analyze_existing_dub(session_id: str, background_tasks: BackgroundTasks):
+    """Resume analysis using already extracted episode audio."""
+    try:
+        session_id = str(UUID(session_id))
+    except ValueError:
+        raise HTTPException(400, "Invalid session ID.")
+
+    session_dir = DATA / "dub_sessions" / session_id
+    video_path = session_dir / "source.mp4"
+    source_audio = session_dir / "source_audio.wav"
+
+    if not video_path.is_file():
+        raise HTTPException(404, "Existing episode video not found.")
+    if not source_audio.is_file():
+        raise HTTPException(404, "Existing extracted audio not found.")
+    if (session_dir / "analysis.json").exists():
+        raise HTTPException(409, "Analysis already exists.")
+
+    DUB_PROGRESS[session_id] = {
+        "session_id": session_id,
+        "stage": "queued",
+        "progress": 1,
+        "message": "Using existing extracted audio...",
+        "elapsed_seconds": 0,
+        "eta_seconds": None,
+        "estimated_total": 0,
+    }
+
+    background_tasks.add_task(
+        process_dub_analysis, session_id, video_path, session_dir, True
+    )
+
+    return {
+        "session_id": session_id,
+        "status": "processing",
+        "message": "Analysis started using existing extracted audio.",
+    }
+
+
 @app.get("/dub/status/{session_id}")
 async def get_dub_status(session_id: str):
     try:
@@ -771,15 +846,22 @@ async def generate_selected_voice_dub(body: DubGenerateRequest):
                 raise HTTPException(400, f"Invalid Mithi voice for {speaker_id}: {voice}")
 
         tts_segments = []
-        for item in segments:
+        for index, item in enumerate(segments):
             text = (item.get("translated_text") or "").strip()
             if not text:
                 continue
 
             speaker_id = str(item["speaker_id"])
+            segment_id = str(item.get("segment_id")) if item.get("segment_id") is not None else f"seg_{index:04d}"
+            emotion = body.segment_emotions.get(segment_id, "normal")
+            if emotion not in {"normal", "powerful", "angry", "sad", "calm", "excited"}:
+                raise HTTPException(400, f"Invalid emotion for {segment_id}: {emotion}")
+
             tts_segments.append({
+                "segment_id": segment_id,
                 "speaker_id": speaker_id,
                 "voice": voice_map.get(speaker_id, "ahana"),
+                "emotion": emotion,
                 "text": text,
                 "start": float(item["start"]),
                 "end": float(item["end"]),
@@ -790,6 +872,7 @@ async def generate_selected_voice_dub(body: DubGenerateRequest):
 
         audio_dir = session_dir / "tts_audio"
         manifest = generate_audio_files(tts_segments, audio_dir)
+        (session_dir / "tts_manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
 
         output_dir = DATA / "dubbed"
         output_dir.mkdir(parents=True, exist_ok=True)

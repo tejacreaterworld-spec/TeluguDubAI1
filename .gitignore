@@ -30,3 +30,12 @@ test_*.py
 keystore/
 *.jks
 *.keystore
+
+# Generated APK and private backup files
+app-release.apk
+app/google-services-backup.json
+*.reedit-backup
+*.ui_backup
+*.backup_*
+*.log
+speaker_test.json

@@ -5,6 +5,8 @@ import android.content.pm.ActivityInfo
 import android.view.ViewGroup
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -36,6 +38,13 @@ private data class PlayerTrackOption(
 @Composable
 fun AnimeVideoPlayer(
     file: File,
+    sessionId: String? = null,
+    segments: List<DubSegment> = emptyList(),
+    onEditSegment: (String, String, (Int?) -> Unit) -> Unit = { _, _, done -> done(null) },
+    onPreviewSegment: (String, Int, (File?) -> Unit) -> Unit = { _, _, done -> done(null) },
+    onConfirmSegment: (String, Int, (Boolean) -> Unit) -> Unit = { _, _, done -> done(false) },
+    onExportEdits: () -> Unit = {},
+    isEditing: Boolean = false,
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
@@ -46,6 +55,14 @@ fun AnimeVideoPlayer(
     var showSpeed by remember { mutableStateOf(false) }
     var showAudio by remember { mutableStateOf(false) }
     var showCaptions by remember { mutableStateOf(false) }
+    var showReEdit by remember { mutableStateOf(false) }
+    var editText by remember { mutableStateOf("") }
+    var chosenSegment by remember { mutableStateOf<DubSegment?>(null) }
+    var generatedVersion by remember { mutableIntStateOf(0) }
+    var previewFile by remember { mutableStateOf<File?>(null) }
+    var wasPlayingBeforePreview by remember { mutableStateOf(false) }
+
+    var currentPositionSeconds by remember { mutableDoubleStateOf(0.0) }
 
     var audioTracks by remember {
         mutableStateOf(emptyList<PlayerTrackOption>())
@@ -60,6 +77,39 @@ fun AnimeVideoPlayer(
             prepare()
             playWhenReady = true
         }
+    }
+
+    LaunchedEffect(player) {
+        while (true) {
+            currentPositionSeconds = player.currentPosition.coerceAtLeast(0L) / 1000.0
+            delay(300)
+        }
+    }
+
+    val previewPlayer = remember(context) {
+        ExoPlayer.Builder(context).build()
+    }
+
+    DisposableEffect(previewPlayer) {
+        onDispose { previewPlayer.release() }
+    }
+
+    DisposableEffect(player, previewPlayer) {
+        val listener = object : Player.Listener {
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                if (playbackState == Player.STATE_ENDED) {
+                    if (wasPlayingBeforePreview) player.play() else player.pause()
+                }
+            }
+        }
+        previewPlayer.addListener(listener)
+        onDispose {
+            previewPlayer.removeListener(listener)
+        }
+    }
+
+    val activeSegment = segments.firstOrNull {
+        currentPositionSeconds >= it.start && currentPositionSeconds <= it.end
     }
 
     DisposableEffect(player) {
@@ -210,6 +260,51 @@ fun AnimeVideoPlayer(
                 text = "Audio tracks: ${audioTracks.size}  •  Subtitle tracks: ${subtitleTracks.size}",
                 color = Color.LightGray
             )
+
+            if (sessionId != null) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Button(
+                        modifier = Modifier.weight(1f),
+                        enabled = segments.isNotEmpty(),
+                        onClick = {
+                            wasPlayingBeforePreview = player.isPlaying
+                            player.pause()
+                            chosenSegment = activeSegment
+                            editText = activeSegment?.translated_text.orEmpty()
+                            showReEdit = true
+                        }
+                    ) {
+                        Icon(Icons.Default.Edit, contentDescription = null)
+                        Spacer(Modifier.width(6.dp))
+                        Text("Re-Edit")
+                    }
+
+                    OutlinedButton(
+                        modifier = Modifier.weight(1f),
+                        enabled = !isEditing,
+                        onClick = onExportEdits
+                    ) {
+                        Text(if (isEditing) "Exporting..." else "Export Edited")
+                    }
+                }
+
+                Text(
+                    text = activeSegment?.let {
+                        "Current dialogue: ${it.translated_text}"
+                    } ?: "Current dialogue not detected. Tap Re-Edit to choose a dialogue.",
+                    color = Color.LightGray,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            } else {
+                Text(
+                    "Re-Edit is available for videos generated with the latest app version.",
+                    color = Color.LightGray,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
         } else {
             Row(
                 modifier = Modifier
@@ -372,4 +467,135 @@ fun AnimeVideoPlayer(
             }
         )
     }
+
+    if (showReEdit) {
+        AlertDialog(
+            onDismissRequest = {
+                previewPlayer.stop()
+                if (wasPlayingBeforePreview) player.play() else player.pause()
+                showReEdit = false
+            },
+            title = { Text("Re-Edit Telugu Dialogue") },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 420.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (chosenSegment == null) {
+                        Text("Select the dialogue you want to correct:")
+                        segments.forEach { segment ->
+                            TextButton(
+                                onClick = {
+                                    previewPlayer.stop()
+                                    previewFile = null
+                                    generatedVersion = 0
+                                    chosenSegment = segment
+                                    editText = segment.translated_text
+                                }
+                            ) {
+                                Text(
+                                    "${"%.1f".format(segment.start)}s • ${segment.speaker_id}: ${segment.translated_text}"
+                                )
+                            }
+                        }
+                    } else {
+                        Text("Character: ${chosenSegment?.speaker_id ?: "Unknown"}")
+                        Text(
+                            "Time: ${"%.2f".format(chosenSegment?.start ?: 0.0)}s – ${"%.2f".format(chosenSegment?.end ?: 0.0)}s"
+                        )
+                        OutlinedTextField(
+                            value = editText,
+                            onValueChange = {
+                                previewPlayer.stop()
+                                editText = it
+                                previewFile = null
+                                generatedVersion = 0
+                            },
+                            label = { Text("Correct Telugu dialogue") },
+                            modifier = Modifier.fillMaxWidth(),
+                            minLines = 3,
+                            maxLines = 6
+                        )
+                        Text(
+                            "Only this dialogue audio will be regenerated. Other dialogue versions remain unchanged.",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        if (previewFile != null) {
+                            Text("Preview audio is ready.")
+                            TextButton(
+                                onClick = {
+                                    val audio = previewFile
+                                    if (audio != null) {
+                                        player.pause()
+                                        previewPlayer.setMediaItem(
+                                            MediaItem.fromUri(android.net.Uri.fromFile(audio))
+                                        )
+                                        previewPlayer.prepare()
+                                        previewPlayer.playWhenReady = true
+                                    }
+                                }
+                            ) {
+                                Text("Play Preview")
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+            if (chosenSegment != null) {
+                Column(horizontalAlignment = Alignment.End) {
+                    TextButton(
+                        enabled = editText.isNotBlank() && !isEditing,
+                        onClick = {
+                            val id = chosenSegment?.segment_id
+                            if (id != null) {
+                                onEditSegment(id, editText.trim()) { version ->
+                                    if (version != null) {
+                                        generatedVersion = version
+                                        onPreviewSegment(id, version) { audio ->
+                                            previewFile = audio
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    ) {
+                        Text(if (isEditing) "Generating..." else "Generate Preview")
+                    }
+                    TextButton(
+                        enabled = previewFile != null && generatedVersion > 0 && !isEditing,
+                        onClick = {
+                            val id = chosenSegment?.segment_id
+                            if (id != null) {
+                                onConfirmSegment(id, generatedVersion) { success ->
+                                    if (success) {
+                                        previewPlayer.stop()
+                                        if (wasPlayingBeforePreview) player.play() else player.pause()
+                                        showReEdit = false
+                                    }
+                                }
+                            }
+                        }
+                    ) {
+                        Text("Confirm Replace")
+                    }
+                }
+            }
+        },
+        dismissButton = {
+                TextButton(onClick = {
+                    previewPlayer.stop()
+                    if (wasPlayingBeforePreview) player.play() else player.pause()
+                    showReEdit = false
+                }) {
+                    Text("Close")
+                }
+            }
+        )
+    }
+
+
 }

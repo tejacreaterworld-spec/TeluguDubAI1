@@ -55,7 +55,7 @@ def generate_tts(body: TTSRequest):
         raise HTTPException(400, "Invalid voice selected.")
 
     try:
-        if body.voice in ("satvik", "anirban", "nakul", "vasant", "siddhant", "charvi", "vaidehi", "malini", "jahnavi"):
+        if body.voice in ("satvik", "anirban", "nakul", "vasant", "siddhant", "ahana", "charvi", "vaidehi", "malini", "jahnavi"):
             mithi_python = ROOT / ".venv-mithi" / "bin" / "python"
             mithi_script = ROOT / "models" / "mithi-v1-edge" / "run.py"
             output_file = OUTPUT_DIR / f"{uuid4()}.wav"

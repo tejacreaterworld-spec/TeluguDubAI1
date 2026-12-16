@@ -27,7 +27,8 @@ data class SavedVideo(
     val file: File,
     val name: String,
     val sizeBytes: Long,
-    val modified: Long
+    val modified: Long,
+    val sessionId: String? = null
 )
 
 data class DubUiState(
@@ -298,9 +299,197 @@ class DubViewModel(app: Application) : AndroidViewModel(app) {
 
         _state.value = _state.value.copy(
             savedVideos = files.map {
-                SavedVideo(it, it.name, it.length(), it.lastModified())
+                SavedVideo(
+                    it, it.name, it.length(), it.lastModified(),
+                    File(it.absolutePath + ".session").takeIf { sidecar -> sidecar.isFile }
+                        ?.readText()?.trim()?.takeIf { id -> id.isNotBlank() }
+                )
             }
         )
+    }
+
+
+    fun loadDubSession(sessionId: String) {
+        viewModelScope.launch {
+            try {
+                val response = api().getDubSession(sessionId)
+                if (!response.isSuccessful) {
+                    error("Session load failed: ${response.code()}")
+                }
+                val session = response.body() ?: error("Empty session response")
+                _state.value = _state.value.copy(
+                    segments = session.segments,
+                    speakerIds = session.speaker_ids,
+                    message = "Dialogue details loaded."
+                )
+            } catch (e: Exception) {
+                _state.value = _state.value.copy(
+                    message = "Could not load dialogue details: ${e.message}"
+                )
+            }
+        }
+    }
+
+    fun editDubSegment(
+        sessionId: String,
+        segmentId: String,
+        text: String,
+        onComplete: (Int?) -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            _state.value = _state.value.copy(
+                loading = true,
+                message = "Regenerating dialogue audio..."
+            )
+            try {
+                val response = api().editSegment(
+                    SegmentEditRequest(
+                        session_id = sessionId,
+                        segment_id = segmentId,
+                        text = text
+                    )
+                )
+                if (!response.isSuccessful) {
+                    error("Dialogue edit failed: ${response.code()}: ${response.errorBody()?.string()}")
+                }
+
+                val version = response.body()?.version
+                    ?: error("Generated version number missing")
+
+                _state.value = _state.value.copy(
+                    loading = false,
+                    message = "Preview audio generated successfully."
+                )
+                onComplete(version)
+            } catch (e: Exception) {
+                _state.value = _state.value.copy(
+                    loading = false,
+                    message = "Dialogue edit failed: ${e.message}"
+                )
+                onComplete(null)
+            }
+        }
+    }
+
+    fun downloadSegmentPreview(
+    sessionId: String,
+    segmentId: String,
+    version: Int,
+    onComplete: (File?) -> Unit = {}
+) {
+    viewModelScope.launch {
+        _state.value = _state.value.copy(
+            loading = true,
+            message = "Downloading voice preview..."
+        )
+        try {
+            val response = api().previewSegment(sessionId, segmentId, version)
+            if (!response.isSuccessful) {
+                error("Preview download failed: ${response.code()}: ${response.errorBody()?.string()}")
+            }
+            val body = response.body() ?: error("Empty preview audio")
+            val previewFile = File(
+                videosDirectory(),
+                "preview_${segmentId}_v${version}.wav"
+            )
+            body.byteStream().use { input ->
+                previewFile.outputStream().use { output -> input.copyTo(output) }
+            }
+            _state.value = _state.value.copy(
+                loading = false,
+                message = "Voice preview ready."
+            )
+            onComplete(previewFile)
+        } catch (e: Exception) {
+            _state.value = _state.value.copy(
+                loading = false,
+                message = "Preview failed: ${e.message}"
+            )
+            onComplete(null)
+        }
+    }
+}
+
+fun confirmDubSegment(
+    sessionId: String,
+    segmentId: String,
+    version: Int,
+    onComplete: (Boolean) -> Unit = {}
+) {
+    viewModelScope.launch {
+        _state.value = _state.value.copy(
+            loading = true,
+            message = "Confirming dialogue replacement..."
+        )
+        try {
+            val response = api().selectSegmentVersion(
+                SegmentSelectRequest(
+                    session_id = sessionId,
+                    segment_id = segmentId,
+                    version = version
+                )
+            )
+            if (!response.isSuccessful) {
+                error("Confirm failed: ${response.code()}: ${response.errorBody()?.string()}")
+            }
+            _state.value = _state.value.copy(
+                loading = false,
+                message = "Dialogue replacement confirmed."
+            )
+            onComplete(true)
+        } catch (e: Exception) {
+            _state.value = _state.value.copy(
+                loading = false,
+                message = "Confirm failed: ${e.message}"
+            )
+            onComplete(false)
+        }
+    }
+}
+
+fun exportEditedDub(
+        sessionId: String,
+        onComplete: (SavedVideo?) -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            _state.value = _state.value.copy(
+                loading = true,
+                message = "Exporting edited dubbed video..."
+            )
+            try {
+                val response = api().exportEditedDub(DubExportRequest(session_id = sessionId))
+                if (!response.isSuccessful) {
+                    error("Export failed: ${response.code()}: ${response.errorBody()?.string()}")
+                }
+                val body = response.body() ?: error("Empty export response")
+                val outputFile = File(
+                    videosDirectory(),
+                    "TeluguDubAI_Edit_${System.currentTimeMillis()}.mp4"
+                )
+                body.byteStream().use { input ->
+                    outputFile.outputStream().use { output -> input.copyTo(output) }
+                }
+                File(outputFile.absolutePath + ".session").writeText(sessionId)
+
+                val saved = SavedVideo(
+                    outputFile, outputFile.name, outputFile.length(),
+                    outputFile.lastModified(), sessionId
+                )
+                refreshSavedVideos()
+                _state.value = _state.value.copy(
+                    loading = false,
+                    outputUrl = outputFile.absolutePath,
+                    message = "Edited video exported successfully."
+                )
+                onComplete(saved)
+            } catch (e: Exception) {
+                _state.value = _state.value.copy(
+                    loading = false,
+                    message = "Edited video export failed: ${e.message}"
+                )
+                onComplete(null)
+            }
+        }
     }
 
     fun deleteSavedVideo(video: SavedVideo) {
@@ -363,6 +552,7 @@ class DubViewModel(app: Application) : AndroidViewModel(app) {
                         input.copyTo(output)
                     }
                 }
+                File(outputFile.absolutePath + ".session").writeText(session)
 
                 _state.value = _state.value.copy(
                     loading = false,
