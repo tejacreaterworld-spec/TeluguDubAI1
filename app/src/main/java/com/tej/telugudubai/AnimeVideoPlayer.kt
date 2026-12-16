@@ -158,7 +158,7 @@ fun AnimeVideoPlayer(
         fullscreen = enabled
         activity?.requestedOrientation =
             if (enabled) {
-                ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
             } else {
                 ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
             }
@@ -210,24 +210,43 @@ fun AnimeVideoPlayer(
             }
         }
 
-        AndroidView(
-            factory = { ctx ->
-                PlayerView(ctx).apply {
-                    this.player = exoPlayer
-                    useController = true
-                    layoutParams = ViewGroup.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.MATCH_PARENT
+        if (fullscreen) {
+            Box(modifier = Modifier.fillMaxSize()) {
+                AndroidView(
+                    factory = { ctx ->
+                        PlayerView(ctx).apply {
+                            this.player = exoPlayer
+                            useController = true
+                        }
+                    },
+                    update = { view -> view.player = exoPlayer },
+                    modifier = Modifier.fillMaxSize()
+                )
+                IconButton(
+                    onClick = { setFullscreen(false) },
+                    modifier = Modifier.align(Alignment.TopEnd)
+                ) {
+                    Icon(
+                        Icons.Default.FullscreenExit,
+                        contentDescription = "Exit fullscreen",
+                        tint = Color.White
                     )
                 }
-            },
-            update = { view ->
-                view.player = exoPlayer
-            },
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(if (fullscreen) 1f else 0.65f)
-        )
+            }
+        } else {
+            AndroidView(
+                factory = { ctx ->
+                    PlayerView(ctx).apply {
+                        this.player = exoPlayer
+                        useController = true
+                    }
+                },
+                update = { view -> view.player = exoPlayer },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(0.65f)
+            )
+        }
 
         if (!fullscreen) {
             Row(
@@ -304,21 +323,6 @@ fun AnimeVideoPlayer(
                     color = Color.LightGray,
                     style = MaterialTheme.typography.bodySmall
                 )
-            }
-        } else {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(8.dp),
-                horizontalArrangement = Arrangement.End
-            ) {
-                IconButton(onClick = { setFullscreen(false) }) {
-                    Icon(
-                        Icons.Default.FullscreenExit,
-                        contentDescription = "Exit fullscreen",
-                        tint = Color.White
-                    )
-                }
             }
         }
     }
