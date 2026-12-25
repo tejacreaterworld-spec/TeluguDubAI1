@@ -286,176 +286,381 @@ private fun TeluguDubMainApp(vm: DubViewModel, user: FirebaseUser) {
                     verticalArrangement = Arrangement.spacedBy(18.dp)
                 ) {
                 if (selectedTab == "Home") {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Image(
-                            painter = painterResource(R.drawable.telugudub_logo),
-                            contentDescription = "TeluguDub AI Logo",
-                            modifier = Modifier.size(58.dp),
-                            contentScale = ContentScale.Fit
-                        )
-                        Spacer(Modifier.width(10.dp))
-                        Column(Modifier.weight(1f)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("TeluguDub ", color = Color.White,
-                                    fontWeight = FontWeight.Black,
-                                    style = MaterialTheme.typography.titleLarge)
-                                Text("AI", color = Color(0xFF45D8FF),
-                                    fontWeight = FontWeight.Black,
-                                    style = MaterialTheme.typography.titleLarge)
-                            }
-                            Text("AI Anime Dubbing Studio",
-                                color = Color(0xFFB9A9D1),
-                                style = MaterialTheme.typography.labelSmall)
+                // CINEMATIC HOME HEADER
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Image(
+                        painter = painterResource(R.drawable.telugudub_logo),
+                        contentDescription = "TeluguDub AI Logo",
+                        modifier = Modifier.size(54.dp),
+                        contentScale = ContentScale.Fit
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                "TeluguDub ",
+                                color = Color.White,
+                                fontWeight = FontWeight.Black,
+                                style = MaterialTheme.typography.titleLarge
+                            )
+                            Text(
+                                "AI",
+                                color = Color(0xFF45D8FF),
+                                fontWeight = FontWeight.Black,
+                                style = MaterialTheme.typography.titleLarge
+                            )
                         }
+                        Text(
+                            "YOUR ANIME. YOUR TELUGU.",
+                            color = Color(0xFFB9A9D1),
+                            style = MaterialTheme.typography.labelSmall
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(46.dp)
+                            .clip(CircleShape)
+                            .background(Panel)
+                            .border(
+                                2.dp,
+                                Brush.linearGradient(listOf(Violet, Pink)),
+                                CircleShape
+                            )
+                            .clickable { selectedTab = "Profile" },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            Icons.Default.Person,
+                            contentDescription = "Profile",
+                            tint = Color.White,
+                            modifier = Modifier.size(25.dp)
+                        )
+                    }
+                }
+
+                AnimeHeroBanner()
+
+                // LANGUAGE STRIP
+                Card(
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = Color(0xFF211A30)
+                    )
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(15.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Text("🇯🇵  JAPANESE", color = Color.White,
+                            fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.width(12.dp))
+                        Icon(Icons.Default.ArrowForward, null, tint = Pink)
+                        Spacer(Modifier.width(12.dp))
+                        Text("TELUGU  🇮🇳", color = Color(0xFFFF8BC2),
+                            fontWeight = FontWeight.Bold)
+                    }
+                }
+
+                // UPLOAD ACTIONS
+                Text(
+                    "START YOUR DUBBING",
+                    color = Color.White,
+                    fontWeight = FontWeight.ExtraBold,
+                    style = MaterialTheme.typography.titleMedium
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Card(
+                        modifier = Modifier.weight(1f).height(126.dp),
+                        shape = RoundedCornerShape(20.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = Color(0xFF382052)
+                        ),
+                        onClick = { picker.launch(arrayOf("video/*")) }
+                    ) {
                         Box(
-                            modifier = Modifier
-                                .size(46.dp)
-                                .clip(CircleShape)
-                                .background(Color(0xFF211A30))
-                                .border(
-                                    2.dp,
-                                    Brush.linearGradient(
-                                        listOf(Color(0xFF9B6CFF), Color(0xFFFF6EAD))
-                                    ),
-                                    CircleShape
+                            Modifier.fillMaxSize().background(
+                                Brush.linearGradient(
+                                    listOf(Color(0xFF7139B9), Color(0xFF302044))
                                 )
-                                .clickable { selectedTab = "Profile" },
-                            contentAlignment = Alignment.Center
+                            ).padding(14.dp)
+                        ) {
+                            Column(
+                                Modifier.fillMaxSize(),
+                                verticalArrangement = Arrangement.Center,
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Icon(
+                                    Icons.Default.CloudUpload, null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(31.dp)
+                                )
+                                Spacer(Modifier.height(7.dp))
+                                Text("Upload Episode", color = Color.White,
+                                    fontWeight = FontWeight.Bold)
+                                Text("Choose video", color = Color(0xFFDCC8F5),
+                                    style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                    }
+                    Card(
+                        modifier = Modifier.weight(1f).height(126.dp),
+                        shape = RoundedCornerShape(20.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = Color(0xFF173C55)
+                        ),
+                        onClick = {
+                            Toast.makeText(
+                                context,
+                                "URL importing is coming soon.",
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
+                    ) {
+                        Box(
+                            Modifier.fillMaxSize().background(
+                                Brush.linearGradient(
+                                    listOf(Color(0xFF176B9C), Color(0xFF17263F))
+                                )
+                            ).padding(14.dp)
+                        ) {
+                            Column(
+                                Modifier.fillMaxSize(),
+                                verticalArrangement = Arrangement.Center,
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Icon(
+                                    Icons.Default.Link, null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(31.dp)
+                                )
+                                Spacer(Modifier.height(7.dp))
+                                Text("Import URL", color = Color.White,
+                                    fontWeight = FontWeight.Bold)
+                                Text("Coming Soon", color = Color(0xFFB9DDF5),
+                                    style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                    }
+                }
+
+                // LIVE DUBBING PROGRESS
+                if (state.loading || state.progress > 0f || state.jobId != null) {
+                    Card(
+                        shape = RoundedCornerShape(20.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = Color(0xFF241B35)
+                        )
+                    ) {
+                        Column(
+                            Modifier.fillMaxWidth().padding(17.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Default.GraphicEq, null, tint = Pink)
+                                Spacer(Modifier.width(9.dp))
+                                Text("DUBBING PROGRESS",
+                                    color = Color.White,
+                                    fontWeight = FontWeight.Bold)
+                                Spacer(Modifier.weight(1f))
+                                Text("${state.progress.toInt()}%",
+                                    color = Pink,
+                                    fontWeight = FontWeight.ExtraBold)
+                            }
+                            Text(
+                                state.progressStage.replace("_", " ").ifBlank {
+                                    state.message
+                                },
+                                color = Color(0xFFD0C1E2),
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                            LinearProgressIndicator(
+                                progress = (state.progress / 100f).coerceIn(0f, 1f),
+                                modifier = Modifier.fillMaxWidth().height(8.dp),
+                                color = Pink,
+                                trackColor = Color(0xFF453653)
+                            )
+                            state.etaSeconds?.let { seconds ->
+                                Text(
+                                    if (seconds > 0)
+                                        "Estimated time: ${seconds / 60}m ${seconds % 60}s"
+                                    else "Finishing up...",
+                                    color = Color(0xFFB8AEC7),
+                                    style = MaterialTheme.typography.labelSmall
+                                )
+                            }
+                            Text(state.message, color = Color.White,
+                                style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+
+                // RECENT PROJECTS
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "RECENT PROJECTS",
+                        color = Color.White,
+                        fontWeight = FontWeight.ExtraBold,
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                    Spacer(Modifier.weight(1f))
+                    TextButton(onClick = { selectedTab = "My Projects" }) {
+                        Text("View All →", color = Violet)
+                    }
+                }
+
+                if (state.savedVideos.isEmpty()) {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(18.dp),
+                        colors = CardDefaults.cardColors(containerColor = Panel)
+                    ) {
+                        Column(
+                            Modifier.fillMaxWidth().padding(22.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Icon(
-                                Icons.Default.Person,
-                                contentDescription = "Profile",
-                                tint = Color.White,
-                                modifier = Modifier.size(25.dp)
+                                Icons.Default.VideoLibrary, null,
+                                tint = Violet,
+                                modifier = Modifier.size(38.dp)
                             )
-                        }
-                    }
-
-                    AnimeHeroBanner()
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Button(
-                            onClick = { picker.launch(arrayOf("video/*")) },
-                            modifier = Modifier.weight(1f).height(112.dp),
-                            shape = RoundedCornerShape(20.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = Color(0xFF7139B9)
-                            )
-                        ) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Icon(Icons.Default.CloudUpload, null, modifier = Modifier.size(27.dp))
-                                Text("Upload Video", fontWeight = FontWeight.Bold)
-                                Text("Choose anime video",
-                                    style = MaterialTheme.typography.labelSmall)
-                            }
-                        }
-                        Button(
-                            onClick = {
-                                Toast.makeText(context,
-                                    "URL importing is coming soon.",
-                                    Toast.LENGTH_LONG).show()
-                            },
-                            modifier = Modifier.weight(1f).height(112.dp),
-                            shape = RoundedCornerShape(20.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = Color(0xFF176B9C)
-                            )
-                        ) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Icon(Icons.Default.Link, null, modifier = Modifier.size(27.dp))
-                                Text("Paste URL", fontWeight = FontWeight.Bold)
-                                Text("Coming Soon",
-                                    style = MaterialTheme.typography.labelSmall)
-                            }
-                        }
-                    }
-
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("✦", color = Color(0xFFFFD36B),
-                            style = MaterialTheme.typography.titleLarge)
-                        Spacer(Modifier.width(8.dp))
-                        Text("Powerful Features", color = Color.White,
-                            fontWeight = FontWeight.Bold,
-                            style = MaterialTheme.typography.titleLarge)
-                        Spacer(Modifier.weight(1f))
-                        TextButton(onClick = { selectedTab = "Voice Studio" }) {
-                            Text("View All →", color = Violet)
-                        }
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        val features = listOf(
-                            Triple(Icons.Default.RecordVoiceOver, "Voice Studio", "Choose anime voice style"),
-                            Triple(Icons.Default.Translate, "Multi-Language", "Translate to Telugu"),
-                            Triple(Icons.Default.Bolt, "Fast Dubbing", "High quality audio"),
-                            Triple(Icons.Default.VideoLibrary, "My Projects", "Manage dubbed videos")
-                        )
-                        features.forEach { feature ->
-                            Card(
-                                modifier = Modifier.width(150.dp),
-                                shape = RoundedCornerShape(18.dp),
-                                colors = CardDefaults.cardColors(
-                                    containerColor = Color(0xFF211A30)
-                                ),
-                                onClick = {
-                                    selectedTab = if (feature.second == "My Projects")
-                                        "My Projects" else "Voice Studio"
-                                }
-                            ) {
-                                Column(
-                                    Modifier.padding(15.dp),
-                                    verticalArrangement = Arrangement.spacedBy(9.dp)
-                                ) {
-                                    Icon(feature.first, null, tint = Violet,
-                                        modifier = Modifier.size(27.dp))
-                                    Text(feature.second, color = Color.White,
-                                        fontWeight = FontWeight.Bold)
-                                    Text(feature.third, color = Color(0xFFB9A9D1),
-                                        style = MaterialTheme.typography.labelSmall)
-                                }
-                            }
-                        }
-                    }
-
-                    Card(
-                        shape = RoundedCornerShape(22.dp),
-                        colors = CardDefaults.cardColors(
-                            containerColor = Color(0xFF302044)
-                        )
-                    ) {
-                        Row(
-                            Modifier.fillMaxWidth().padding(18.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(Icons.Default.Star, null,
-                                tint = Color(0xFFFFD36B),
-                                modifier = Modifier.size(34.dp))
-                            Spacer(Modifier.width(12.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text("Premium Experience",
-                                    color = Color.White, fontWeight = FontWeight.Bold)
-                                Text("Unlock more features & high-quality voices",
-                                    color = Color(0xFFD0C1E2),
-                                    style = MaterialTheme.typography.bodySmall)
-                            }
-                            Text("Coming Soon", color = Color(0xFFFFD36B),
-                                style = MaterialTheme.typography.labelSmall,
+                            Spacer(Modifier.height(8.dp))
+                            Text("No projects yet", color = Color.White,
                                 fontWeight = FontWeight.Bold)
+                            Text(
+                                "Your dubbed episodes will appear here.",
+                                color = Color(0xFFB9A9D1),
+                                style = MaterialTheme.typography.bodySmall
+                            )
                         }
                     }
+                } else {
+                    state.savedVideos.take(4).forEach { video ->
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(17.dp),
+                            colors = CardDefaults.cardColors(
+                                containerColor = Panel
+                            ),
+                            onClick = { selectedVideo = video }
+                        ) {
+                            Row(
+                                Modifier.fillMaxWidth().padding(14.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = Violet.copy(alpha = 0.20f)
+                                ) {
+                                    Icon(
+                                        Icons.Default.PlayArrow, null,
+                                        tint = Pink,
+                                        modifier = Modifier.padding(12.dp).size(25.dp)
+                                    )
+                                }
+                                Spacer(Modifier.width(12.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(
+                                        video.name,
+                                        color = Color.White,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1
+                                    )
+                                    Text(
+                                        "${video.sizeBytes / (1024 * 1024)} MB",
+                                        color = Color(0xFFB9A9D1),
+                                        style = MaterialTheme.typography.labelSmall
+                                    )
+                                }
+                                Icon(
+                                    Icons.Default.ChevronRight, null,
+                                    tint = Violet
+                                )
+                            }
+                        }
+                    }
+                }
 
+                // VOICE STUDIO FEATURE
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(22.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = Color(0xFF302044)
+                    ),
+                    onClick = { selectedTab = "Voice Studio" }
+                ) {
+                    Box(
+                        Modifier.fillMaxWidth().background(
+                            Brush.linearGradient(
+                                listOf(Color(0xFF49245F), Color(0xFF211A30))
+                            )
+                        ).padding(19.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                Icons.Default.RecordVoiceOver, null,
+                                tint = Pink,
+                                modifier = Modifier.size(38.dp)
+                            )
+                            Spacer(Modifier.width(13.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text("VOICE STUDIO",
+                                    color = Color.White,
+                                    fontWeight = FontWeight.ExtraBold)
+                                Text(
+                                    "Choose character voices for your anime.",
+                                    color = Color(0xFFD0C1E2),
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
+                            Icon(Icons.Default.ArrowForward, null, tint = Pink)
+                        }
+                    }
+                }
 
-                } else if (selectedTab == "Voice Studio") {
+                // PREMIUM STATUS
+                Card(
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = Color(0xFF302044)
+                    )
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(17.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            Icons.Default.Star, null,
+                            tint = Color(0xFFFFD36B),
+                            modifier = Modifier.size(30.dp)
+                        )
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text("Premium Experience",
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold)
+                            Text(
+                                "More features coming soon",
+                                color = Color(0xFFD0C1E2),
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                        Text("SOON", color = Color(0xFFFFD36B),
+                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+            } else if (selectedTab == "Voice Studio") {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Surface(
                         shape = RoundedCornerShape(15.dp),
