@@ -890,12 +890,20 @@ private fun AnimeHeroBanner() {
         label = "rotation"
     )
     val pulse = transition.animateFloat(
-        0.45f, 1f,
+        0.68f, 1f,
         infiniteRepeatable(
-            tween(1200, easing = FastOutSlowInEasing),
+            tween(1800, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
         label = "pulse"
+    )
+    val floatMotion = transition.animateFloat(
+        -2.5f, 2.5f,
+        infiniteRepeatable(
+            tween(2400, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "character_float"
     )
 
     Card(
@@ -925,7 +933,11 @@ private fun AnimeHeroBanner() {
 
             // Original anime-inspired hero illustration drawn in Compose.
             androidx.compose.foundation.Canvas(
-                Modifier.align(Alignment.CenterEnd).size(width = 158.dp, height = 178.dp)
+                Modifier.align(Alignment.CenterEnd)
+                    .size(width = 158.dp, height = 178.dp)
+                    .graphicsLayer {
+                        translationY = floatMotion.value
+                    }
             ) {
                 val w = size.width
                 val h = size.height
