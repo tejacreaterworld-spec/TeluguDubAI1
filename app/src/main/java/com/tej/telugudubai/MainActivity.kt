@@ -310,8 +310,27 @@ private fun TeluguDubMainApp(vm: DubViewModel, user: FirebaseUser) {
                                 color = Color(0xFFB9A9D1),
                                 style = MaterialTheme.typography.labelSmall)
                         }
-                        IconButton(onClick = { selectedTab = "Settings" }) {
-                            Icon(Icons.Default.Settings, "Settings", tint = Color.White)
+                        Box(
+                            modifier = Modifier
+                                .size(46.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xFF211A30))
+                                .border(
+                                    2.dp,
+                                    Brush.linearGradient(
+                                        listOf(Color(0xFF9B6CFF), Color(0xFFFF6EAD))
+                                    ),
+                                    CircleShape
+                                )
+                                .clickable { selectedTab = "Profile" },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                Icons.Default.Person,
+                                contentDescription = "Profile",
+                                tint = Color.White,
+                                modifier = Modifier.size(25.dp)
+                            )
                         }
                     }
 
