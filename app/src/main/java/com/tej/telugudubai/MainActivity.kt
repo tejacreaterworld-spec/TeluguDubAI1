@@ -280,9 +280,9 @@ private fun TeluguDubMainApp(vm: DubViewModel, user: FirebaseUser) {
                     onBack = { selectedVideo = null }
                 )
             } else {
-            Column(Modifier.fillMaxSize()) {
+            Box(Modifier.fillMaxSize()) {
                 Column(
-                    Modifier.weight(1f).fillMaxWidth()
+                    Modifier.fillMaxSize().padding(bottom = 110.dp)
                         .verticalScroll(rememberScrollState())
                         .padding(20.dp),
                     verticalArrangement = Arrangement.spacedBy(18.dp)
@@ -1116,6 +1116,7 @@ private fun TeluguDubMainApp(vm: DubViewModel, user: FirebaseUser) {
                 )
                 Box(
                     modifier = Modifier
+                        .align(Alignment.BottomCenter)
                         .fillMaxWidth()
                         .navigationBarsPadding()
                         .padding(horizontal = 16.dp, vertical = 8.dp)
