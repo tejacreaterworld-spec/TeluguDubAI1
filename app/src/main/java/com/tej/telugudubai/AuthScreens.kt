@@ -266,6 +266,8 @@ fun ProfileScreen(user: FirebaseUser) {
         )
     }
 
+    val currentPhotoBitmap = photoBitmap
+
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(18.dp)
@@ -300,9 +302,9 @@ fun ProfileScreen(user: FirebaseUser) {
                         .clip(CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
-                    if (photoBitmap != null) {
+                    if (currentPhotoBitmap != null) {
                         Image(
-                            bitmap = photoBitmap,
+                            bitmap = currentPhotoBitmap,
                             contentDescription = "Profile photo",
                             contentScale = ContentScale.Crop,
                             modifier = Modifier
@@ -359,7 +361,7 @@ fun ProfileScreen(user: FirebaseUser) {
                     Text(profileMessage, color = AuthViolet)
                 }
 
-                if (showPhotoEditor && photoBitmap != null) {
+                if (showPhotoEditor && currentPhotoBitmap != null) {
                     AlertDialog(
                         onDismissRequest = { showPhotoEditor = false },
                         title = { Text("ADJUST PROFILE PHOTO") },
@@ -369,7 +371,7 @@ fun ProfileScreen(user: FirebaseUser) {
                                 verticalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
                                 Image(
-                                    bitmap = photoBitmap,
+                                    bitmap = currentPhotoBitmap,
                                     contentDescription = "Photo crop preview",
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier
