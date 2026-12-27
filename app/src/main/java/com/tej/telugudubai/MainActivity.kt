@@ -1114,14 +1114,21 @@ private fun TeluguDubMainApp(vm: DubViewModel, user: FirebaseUser) {
                     Triple("Profile", Icons.Default.Person, "Profile"),
                     Triple("Settings", Icons.Default.Settings, "Settings")
                 )
-                Row(
-                    modifier = Modifier.fillMaxWidth()
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
                         .navigationBarsPadding()
-                        .background(Panel, RoundedCornerShape(20.dp))
-                        .padding(horizontal = 4.dp, vertical = 7.dp),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                    verticalAlignment = Alignment.CenterVertically
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
                 ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(76.dp)
+                            .background(Panel, RoundedCornerShape(20.dp))
+                            .padding(horizontal = 4.dp, vertical = 7.dp),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                     navItems.forEach { item ->
                         val selected = selectedTab == item.first
                         Column(
@@ -1151,6 +1158,7 @@ private fun TeluguDubMainApp(vm: DubViewModel, user: FirebaseUser) {
                             )
                         }
                     }
+                }
                 }
             }
             }
