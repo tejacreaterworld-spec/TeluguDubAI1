@@ -628,38 +628,7 @@ private fun TeluguDubMainApp(vm: DubViewModel, user: FirebaseUser) {
                     }
                 }
 
-                // PREMIUM STATUS
-                Card(
-                    shape = RoundedCornerShape(18.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = Color(0xFF302044)
-                    )
-                ) {
-                    Row(
-                        Modifier.fillMaxWidth().padding(17.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            Icons.Default.Star, null,
-                            tint = Color(0xFFFFD36B),
-                            modifier = Modifier.size(30.dp)
-                        )
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text("Premium Experience",
-                                color = Color.White,
-                                fontWeight = FontWeight.Bold)
-                            Text(
-                                "More features coming soon",
-                                color = Color(0xFFD0C1E2),
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                        }
-                        Text("SOON", color = Color(0xFFFFD36B),
-                            fontWeight = FontWeight.Bold,
-                            style = MaterialTheme.typography.labelSmall)
-                    }
-                }
+
             } else if (selectedTab == "Voice Studio") {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Surface(
@@ -1107,210 +1076,40 @@ private fun saveVideoToGallery(context: android.content.Context, file: java.io.F
 }
 @Composable
 private fun AnimeHeroBanner() {
-    val transition = rememberInfiniteTransition(label = "hero_chakra")
-    val rotation = transition.animateFloat(
-        0f, 360f,
-        infiniteRepeatable(tween(9000, easing = LinearEasing)),
-        label = "rotation"
-    )
-    val pulse = transition.animateFloat(
-        0.68f, 1f,
+    val transition = rememberInfiniteTransition(label = "hero_image")
+    val glow = transition.animateFloat(
+        0.96f, 1.02f,
         infiniteRepeatable(
-            tween(1800, easing = FastOutSlowInEasing),
+            tween(2600, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
-        label = "pulse"
-    )
-    val floatMotion = transition.animateFloat(
-        -2.5f, 2.5f,
-        infiniteRepeatable(
-            tween(2400, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "character_float"
+        label = "hero_glow"
     )
 
     Card(
+        modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(26.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF160F22))
+        colors = CardDefaults.cardColors(
+            containerColor = Color(0xFF160F22)
+        )
     ) {
         Box(
-            Modifier.fillMaxWidth().background(
-                Brush.linearGradient(
-                    listOf(Color(0xFF54245F), Color(0xFF25204B), Color(0xFF100D19))
-                )
-            ).padding(20.dp)
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(250.dp)
+                .clip(RoundedCornerShape(26.dp))
         ) {
-            Box(
-                Modifier.align(Alignment.CenterEnd).size(170.dp)
+            Image(
+                painter = painterResource(id = R.drawable.telugudub_anime_hero),
+                contentDescription = "TeluguDub AI anime hero artwork",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .fillMaxSize()
                     .graphicsLayer {
-                        rotationZ = rotation.value
-                        alpha = pulse.value
+                        scaleX = glow.value
+                        scaleY = glow.value
                     }
-                    .border(2.dp, Color(0xFFFFA52F), CircleShape)
             )
-            Box(
-                Modifier.align(Alignment.CenterEnd).padding(15.dp).size(140.dp)
-                    .rotate(-rotation.value)
-                    .border(2.dp, Color(0xFFFFD47A), CircleShape)
-            )
-
-            // Original anime-inspired hero illustration drawn in Compose.
-            androidx.compose.foundation.Canvas(
-                Modifier.align(Alignment.CenterEnd)
-                    .size(width = 158.dp, height = 178.dp)
-                    .graphicsLayer {
-                        translationY = floatMotion.value
-                    }
-            ) {
-                val w = size.width
-                val h = size.height
-                val centerX = w * 0.52f
-
-                // Golden aura behind the character.
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        listOf(Color(0x99FF9D27), Color(0x33FF5B24), Color.Transparent),
-                        center = androidx.compose.ui.geometry.Offset(centerX, h * 0.48f),
-                        radius = w * 0.58f
-                    ),
-                    radius = w * 0.58f,
-                    center = androidx.compose.ui.geometry.Offset(centerX, h * 0.48f)
-                )
-
-                // Blue lightning streaks.
-                for (i in 0..2) {
-                    val x = w * (0.08f + i * 0.12f)
-                    drawLine(
-                        Color(0xFF48CFFF).copy(alpha = pulse.value),
-                        androidx.compose.ui.geometry.Offset(x, h * 0.18f),
-                        androidx.compose.ui.geometry.Offset(x + 10f, h * 0.34f),
-                        strokeWidth = 3f
-                    )
-                    drawLine(
-                        Color(0xFF48CFFF).copy(alpha = pulse.value),
-                        androidx.compose.ui.geometry.Offset(x + 10f, h * 0.34f),
-                        androidx.compose.ui.geometry.Offset(x - 2f, h * 0.43f),
-                        strokeWidth = 3f
-                    )
-                }
-
-                // Shoulder cloak and upper body.
-                val body = androidx.compose.ui.graphics.Path().apply {
-                    moveTo(w * 0.12f, h)
-                    lineTo(w * 0.24f, h * 0.72f)
-                    lineTo(w * 0.39f, h * 0.63f)
-                    lineTo(w * 0.65f, h * 0.63f)
-                    lineTo(w * 0.82f, h * 0.73f)
-                    lineTo(w * 0.96f, h)
-                    close()
-                }
-                drawPath(
-                    body,
-                    Brush.linearGradient(
-                        listOf(Color(0xFF171526), Color(0xFF59304F), Color(0xFF171526))
-                    )
-                )
-
-                // Neck.
-                drawRect(
-                    Color(0xFFB96F55),
-                    topLeft = androidx.compose.ui.geometry.Offset(w * 0.43f, h * 0.57f),
-                    size = androidx.compose.ui.geometry.Size(w * 0.18f, h * 0.14f)
-                )
-
-                // Face.
-                drawCircle(
-                    Color(0xFFD99A75),
-                    radius = w * 0.205f,
-                    center = androidx.compose.ui.geometry.Offset(centerX, h * 0.43f)
-                )
-
-                // Spiky hair silhouette.
-                val hair = androidx.compose.ui.graphics.Path().apply {
-                    moveTo(w * 0.29f, h * 0.43f)
-                    lineTo(w * 0.20f, h * 0.25f)
-                    lineTo(w * 0.35f, h * 0.30f)
-                    lineTo(w * 0.32f, h * 0.10f)
-                    lineTo(w * 0.48f, h * 0.25f)
-                    lineTo(w * 0.57f, h * 0.04f)
-                    lineTo(w * 0.64f, h * 0.25f)
-                    lineTo(w * 0.82f, h * 0.13f)
-                    lineTo(w * 0.75f, h * 0.34f)
-                    lineTo(w * 0.79f, h * 0.48f)
-                    lineTo(w * 0.68f, h * 0.37f)
-                    lineTo(w * 0.33f, h * 0.38f)
-                    close()
-                }
-                drawPath(
-                    hair,
-                    Brush.linearGradient(
-                        listOf(Color(0xFFFFB13B), Color(0xFF9D3C27), Color(0xFF291B36))
-                    )
-                )
-
-                // Eyes and glowing gaze.
-                drawLine(
-                    Color(0xFFFFE7B0),
-                    androidx.compose.ui.geometry.Offset(w * 0.38f, h * 0.45f),
-                    androidx.compose.ui.geometry.Offset(w * 0.47f, h * 0.46f),
-                    strokeWidth = 3f
-                )
-                drawLine(
-                    Color(0xFFFFE7B0),
-                    androidx.compose.ui.geometry.Offset(w * 0.57f, h * 0.46f),
-                    androidx.compose.ui.geometry.Offset(w * 0.67f, h * 0.45f),
-                    strokeWidth = 3f
-                )
-                drawCircle(
-                    Color(0xFFFF6B28).copy(alpha = pulse.value),
-                    radius = 3.5f,
-                    center = androidx.compose.ui.geometry.Offset(w * 0.43f, h * 0.455f)
-                )
-                drawCircle(
-                    Color(0xFFFF6B28).copy(alpha = pulse.value),
-                    radius = 3.5f,
-                    center = androidx.compose.ui.geometry.Offset(w * 0.62f, h * 0.455f)
-                )
-
-                // Fire-like aura sparks.
-                for (i in 0..4) {
-                    val x = w * (0.12f + i * 0.17f)
-                    drawCircle(
-                        Color(0xFFFFB13B).copy(alpha = pulse.value),
-                        radius = 2.5f + (i % 2) * 2f,
-                        center = androidx.compose.ui.geometry.Offset(x, h * (0.65f - (i % 3) * 0.1f))
-                    )
-                }
-            }
-
-            Column(
-                Modifier.fillMaxWidth(0.72f),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Text(
-                    "✦  YOUR ANIME, YOUR LANGUAGE",
-                    color = Color(0xFFFFD47A),
-                    fontWeight = FontWeight.Bold,
-                    style = MaterialTheme.typography.labelSmall
-                )
-                Text(
-                    "Watch Anime...\nin Telugu.",
-                    color = Color.White,
-                    fontWeight = FontWeight.Black,
-                    style = MaterialTheme.typography.headlineLarge
-                )
-                Text(
-                    "Bring every character to life with expressive Telugu voices.",
-                    color = Color(0xFFE0D3ED)
-                )
-                Text(
-                    "⚡  CHARACTER-WISE AI DUBBING",
-                    color = Color(0xFFFFB64D),
-                    fontWeight = FontWeight.Bold,
-                    style = MaterialTheme.typography.labelSmall
-                )
-            }
         }
     }
 }
