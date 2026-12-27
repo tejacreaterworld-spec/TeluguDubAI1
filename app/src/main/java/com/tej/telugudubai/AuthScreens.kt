@@ -142,6 +142,65 @@ fun AuthScreen() {
 @Composable
 fun ProfileScreen(user: FirebaseUser) {
     val auth = remember { FirebaseAuth.getInstance() }
+    var displayName by remember { mutableStateOf(user.displayName ?: "") }
+    var editing by remember { mutableStateOf(false) }
+    var editedName by remember { mutableStateOf(user.displayName ?: "") }
+    var saving by remember { mutableStateOf(false) }
+    var profileMessage by remember { mutableStateOf("") }
+
+    if (editing) {
+        AlertDialog(
+            onDismissRequest = { if (!saving) editing = false },
+            title = { Text("EDIT PROFILE", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    OutlinedTextField(
+                        value = editedName,
+                        onValueChange = { editedName = it },
+                        label = { Text("Display name") },
+                        singleLine = true
+                    )
+                    if (profileMessage.isNotBlank()) {
+                        Text(profileMessage, color = AuthPink)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = editedName.isNotBlank() && !saving,
+                    onClick = {
+                        saving = true
+                        val request = com.google.firebase.auth.UserProfileChangeRequest
+                            .Builder()
+                            .setDisplayName(editedName.trim())
+                            .build()
+
+                        user.updateProfile(request).addOnCompleteListener { task ->
+                            saving = false
+                            if (task.isSuccessful) {
+                                displayName = editedName.trim()
+                                profileMessage = "Profile updated"
+                                editing = false
+                            } else {
+                                profileMessage = task.exception?.localizedMessage
+                                    ?: "Profile update failed"
+                            }
+                        }
+                    }
+                ) {
+                    Text(if (saving) "SAVING..." else "SAVE")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { editing = false }) {
+                    Text("CANCEL")
+                }
+            },
+            containerColor = Color(0xFF21172F),
+            titleContentColor = Color.White,
+            textContentColor = Color.White
+        )
+    }
 
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -179,7 +238,7 @@ fun ProfileScreen(user: FirebaseUser) {
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        (user.displayName?.firstOrNull()
+                        (displayName.firstOrNull()
                             ?: user.email?.firstOrNull()
                             ?: 'T').uppercase(),
                         color = Color.White,
@@ -189,7 +248,7 @@ fun ProfileScreen(user: FirebaseUser) {
                 }
 
                 Text(
-                    user.displayName ?: "TeluguDub AI User",
+                    displayName.ifBlank { "TeluguDub AI User" },
                     color = Color.White,
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold
@@ -267,6 +326,20 @@ fun ProfileScreen(user: FirebaseUser) {
             }
         }
 
+        OutlinedButton(
+            onClick = {
+                editedName = displayName
+                profileMessage = ""
+                editing = true
+            },
+            modifier = Modifier.fillMaxWidth().height(54.dp),
+            shape = RoundedCornerShape(16.dp)
+        ) {
+            Icon(Icons.Default.Edit, null)
+            Spacer(Modifier.width(9.dp))
+            Text("EDIT PROFILE", fontWeight = FontWeight.Bold)
+        }
+
         Button(
             onClick = { auth.signOut() },
             modifier = Modifier.fillMaxWidth().height(56.dp),
@@ -281,7 +354,6 @@ fun ProfileScreen(user: FirebaseUser) {
         }
     }
 }
-
 @Composable
 private fun GoogleLoginButton() {
     val context = LocalContext.current

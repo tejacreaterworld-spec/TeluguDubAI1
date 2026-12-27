@@ -77,7 +77,7 @@ fun TeluguDubApp(vm: DubViewModel = viewModel()) {
     var showSplash by remember { mutableStateOf(true) }
 
     LaunchedEffect(Unit) {
-        delay(3000)
+        delay(500)
         showSplash = false
     }
 
@@ -1076,16 +1076,6 @@ private fun saveVideoToGallery(context: android.content.Context, file: java.io.F
 }
 @Composable
 private fun AnimeHeroBanner() {
-    val transition = rememberInfiniteTransition(label = "hero_image")
-    val glow = transition.animateFloat(
-        0.96f, 1.02f,
-        infiniteRepeatable(
-            tween(2600, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "hero_glow"
-    )
-
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(26.dp),
@@ -1103,12 +1093,7 @@ private fun AnimeHeroBanner() {
                 painter = painterResource(id = R.drawable.telugudub_anime_hero),
                 contentDescription = "TeluguDub AI anime hero artwork",
                 contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer {
-                        scaleX = glow.value
-                        scaleY = glow.value
-                    }
+                modifier = Modifier.fillMaxSize()
             )
         }
     }
