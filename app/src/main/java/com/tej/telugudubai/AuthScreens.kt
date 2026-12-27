@@ -1,16 +1,16 @@
 package com.tej.telugudubai
 
 import android.app.Activity
-import androidx.credentials.CredentialManager
-import androidx.credentials.CustomCredential
-import androidx.credentials.GetCredentialRequest
-import com.google.android.libraries.identity.googleid.GetGoogleIdOption
-import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
-import com.google.firebase.auth.GoogleAuthProvider
-import kotlinx.coroutines.launch
-
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
+import java.io.File
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -18,14 +18,28 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.platform.LocalContext
+import androidx.credentials.CredentialManager
+import androidx.credentials.CustomCredential
+import androidx.credentials.GetCredentialRequest
+import com.google.android.libraries.identity.googleid.GetGoogleIdOption
+import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
+import com.google.firebase.auth.GoogleAuthProvider
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private val AuthInk = Color(0xFF100D19)
 private val AuthPanel = Color(0xFF211A30)
@@ -142,12 +156,62 @@ fun AuthScreen() {
 @Composable
 fun ProfileScreen(user: FirebaseUser) {
     val auth = remember { FirebaseAuth.getInstance() }
+    val context = LocalContext.current
+    val photoScope = rememberCoroutineScope()
+    val photoFile = remember(user.uid) {
+        File(context.filesDir, "profile_photo_${user.uid}.jpg")
+    }
+    var photoVersion by remember(user.uid) { mutableIntStateOf(0) }
+    var photoPath by remember(user.uid) {
+        mutableStateOf(photoFile.takeIf { it.isFile }?.absolutePath)
+    }
+    var photoZoom by remember { mutableFloatStateOf(1f) }
+    var showPhotoEditor by remember { mutableStateOf(false) }
+    var profileMessage by remember { mutableStateOf("") }
+
+    val photoBitmap by produceState<androidx.compose.ui.graphics.ImageBitmap?>(
+        initialValue = null,
+        photoPath,
+        photoVersion
+    ) {
+        value = withContext(Dispatchers.IO) {
+            photoPath?.let { path ->
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeFile(path, bounds)
+                val sample = (maxOf(bounds.outWidth, bounds.outHeight) / 1024).coerceAtLeast(1)
+                BitmapFactory.decodeFile(
+                    path,
+                    BitmapFactory.Options().apply { inSampleSize = sample }
+                )?.asImageBitmap()
+            }
+        }
+    }
+
+    val photoPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            photoScope.launch {
+                try {
+                    withContext(Dispatchers.IO) {
+                        context.contentResolver.openInputStream(uri)?.use { input ->
+                            photoFile.outputStream().use { output -> input.copyTo(output) }
+                        } ?: error("Unable to open selected photo")
+                    }
+                    photoPath = photoFile.absolutePath
+                    photoVersion++
+                    photoZoom = 1f
+                    profileMessage = "Profile photo updated"
+                } catch (e: Exception) {
+                    profileMessage = e.localizedMessage ?: "Photo save failed"
+                }
+            }
+        }
+    }
     var displayName by remember { mutableStateOf(user.displayName ?: "") }
     var editing by remember { mutableStateOf(false) }
     var editedName by remember { mutableStateOf(user.displayName ?: "") }
     var saving by remember { mutableStateOf(false) }
-    var profileMessage by remember { mutableStateOf("") }
-
     if (editing) {
         AlertDialog(
             onDismissRequest = { if (!saving) editing = false },
@@ -228,22 +292,150 @@ fun ProfileScreen(user: FirebaseUser) {
             ) {
                 Box(
                     modifier = Modifier
-                        .size(104.dp)
+                        .size(112.dp)
                         .background(
-                            Brush.linearGradient(
-                                listOf(AuthViolet, Color(0xFF3478F6), AuthPink)
-                            ),
-                            RoundedCornerShape(50.dp)
-                        ),
+                            Brush.linearGradient(listOf(AuthViolet, Color(0xFF3478F6), AuthPink)),
+                            CircleShape
+                        )
+                        .clip(CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        (displayName.firstOrNull()
-                            ?: user.email?.firstOrNull()
-                            ?: 'T').uppercase(),
-                        color = Color.White,
-                        style = MaterialTheme.typography.headlineLarge,
-                        fontWeight = FontWeight.Black
+                    if (photoBitmap != null) {
+                        Image(
+                            bitmap = photoBitmap,
+                            contentDescription = "Profile photo",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .graphicsLayer(
+                                    scaleX = photoZoom,
+                                    scaleY = photoZoom
+                                )
+                                .clip(CircleShape)
+                        )
+                    } else {
+                        Text(
+                            (displayName.firstOrNull()
+                                ?: user.email?.firstOrNull()
+                                ?: 'T').uppercase(),
+                            color = Color.White,
+                            style = MaterialTheme.typography.headlineLarge,
+                            fontWeight = FontWeight.Black
+                        )
+                    }
+                }
+
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OutlinedButton(onClick = { photoPicker.launch("image/*") }) {
+                        Icon(Icons.Filled.AddAPhoto, contentDescription = null)
+                        Spacer(Modifier.width(6.dp))
+                        Text(if (photoPath == null) "ADD PHOTO" else "CHANGE PHOTO")
+                    }
+                    if (photoPath != null) {
+                        IconButton(onClick = {
+                            photoFile.delete()
+                            photoPath = null
+                            photoVersion++
+                            photoZoom = 1f
+                            profileMessage = "Profile photo removed"
+                        }) {
+                            Icon(Icons.Filled.Delete, contentDescription = "Remove photo", tint = AuthPink)
+                        }
+                    }
+                }
+
+                if (photoPath != null) {
+                    TextButton(onClick = { showPhotoEditor = true }) {
+                        Icon(Icons.Filled.ZoomIn, contentDescription = null)
+                        Spacer(Modifier.width(5.dp))
+                        Text("ADJUST PHOTO")
+                    }
+                }
+
+                if (profileMessage.isNotBlank()) {
+                    Text(profileMessage, color = AuthViolet)
+                }
+
+                if (showPhotoEditor && photoBitmap != null) {
+                    AlertDialog(
+                        onDismissRequest = { showPhotoEditor = false },
+                        title = { Text("ADJUST PROFILE PHOTO") },
+                        text = {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Image(
+                                    bitmap = photoBitmap,
+                                    contentDescription = "Photo crop preview",
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier
+                                        .size(190.dp)
+                                        .clip(CircleShape)
+                                        .graphicsLayer(
+                                            scaleX = photoZoom,
+                                            scaleY = photoZoom
+                                        )
+                                )
+                                Text("Zoom")
+                                Slider(
+                                    value = photoZoom,
+                                    onValueChange = { photoZoom = it },
+                                    valueRange = 1f..2.5f
+                                )
+                            }
+                        },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                photoScope.launch {
+                                    val tempFile = File(context.filesDir, "profile_photo_${user.uid}.tmp")
+                                    try {
+                                        val source = photoBitmap?.asAndroidBitmap()
+                                            ?: error("Photo not available")
+
+                                        withContext(Dispatchers.IO) {
+                                            val side = minOf(source.width, source.height)
+                                            val cropSide = (side / photoZoom).toInt().coerceAtLeast(1)
+                                            val left = (source.width - cropSide) / 2
+                                            val top = (source.height - cropSide) / 2
+                                            val cropped = Bitmap.createBitmap(
+                                                source, left, top, cropSide, cropSide
+                                            )
+                                            val output = Bitmap.createScaledBitmap(
+                                                cropped, 512, 512, true
+                                            )
+
+                                            tempFile.outputStream().use { stream ->
+                                                check(output.compress(Bitmap.CompressFormat.JPEG, 92, stream)) {
+                                                    "Unable to save cropped photo"
+                                                }
+                                            }
+                                            tempFile.copyTo(photoFile, overwrite = true)
+                                            tempFile.delete()
+                                            if (cropped !== source) cropped.recycle()
+                                            if (output !== cropped) output.recycle()
+                                        }
+
+                                        photoPath = photoFile.absolutePath
+                                        photoVersion++
+                                        photoZoom = 1f
+                                        showPhotoEditor = false
+                                        profileMessage = "Profile photo crop saved"
+                                    } catch (e: Exception) {
+                                        tempFile.delete()
+                                        profileMessage = e.localizedMessage ?: "Crop save failed"
+                                    }
+                                }
+                            }) {
+                                Text("SAVE CROP")
+                            }
+                        },
+                        containerColor = Color(0xFF21172F),
+                        titleContentColor = Color.White,
+                        textContentColor = Color.White
                     )
                 }
 

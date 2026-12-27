@@ -5,7 +5,9 @@ import android.net.Uri
 import android.os.Environment
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -292,22 +294,25 @@ class DubViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun refreshSavedVideos() {
-        val files = videosDirectory().listFiles()
-            ?.filter { it.isFile && it.extension.equals("mp4", ignoreCase = true) }
-            ?.sortedByDescending { it.lastModified() }
-            ?: emptyList()
+    viewModelScope.launch {
+        val videos = withContext(Dispatchers.IO) {
+            val files = videosDirectory().listFiles()
+                ?.filter { it.isFile && it.extension.equals("mp4", ignoreCase = true) }
+                ?.sortedByDescending { it.lastModified() }
+                ?: emptyList()
 
-        _state.value = _state.value.copy(
-            savedVideos = files.map {
+            files.map {
                 SavedVideo(
                     it, it.name, it.length(), it.lastModified(),
                     File(it.absolutePath + ".session").takeIf { sidecar -> sidecar.isFile }
                         ?.readText()?.trim()?.takeIf { id -> id.isNotBlank() }
                 )
             }
-        )
-    }
+        }
 
+        _state.value = _state.value.copy(savedVideos = videos)
+    }
+}
 
     fun loadDubSession(sessionId: String) {
         viewModelScope.launch {
