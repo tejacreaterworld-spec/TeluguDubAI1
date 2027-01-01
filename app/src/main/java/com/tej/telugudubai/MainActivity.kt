@@ -1107,6 +1107,7 @@ private fun TeluguDubMainApp(vm: DubViewModel, user: FirebaseUser) {
         }
     }
 }
+                }
                 val navItems = listOf(
                     Triple("Home", Icons.Default.Home, "Home"),
                     Triple("Voice Studio", Icons.Default.Mic, "Studio"),
@@ -1161,7 +1162,6 @@ private fun TeluguDubMainApp(vm: DubViewModel, user: FirebaseUser) {
                     }
                 }
                 }
-            }
             }
         }
     }
