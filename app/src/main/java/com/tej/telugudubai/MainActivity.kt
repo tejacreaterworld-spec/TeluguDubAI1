@@ -1166,6 +1166,7 @@ private fun TeluguDubMainApp(vm: DubViewModel, user: FirebaseUser) {
         }
     }
 }
+}
 
 
 private fun videoUri(context: android.content.Context, file: java.io.File): Uri {
